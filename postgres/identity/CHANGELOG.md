@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Read exact issued, unused SSO emergency-recovery origins through a dedicated
+  authenticated scope check and existing indexed issuance provenance. Preserve
+  retained replay metadata and strict original time; generic readers reject the
+  recovery purpose. Inspection grants no reservation, consumption or session.
+
 - Prepare one signed SSO emergency-recovery grant for the named recipient,
   exact organization and enforcement revision. Its dedicated purpose is
   unavailable through generic issuers; restoring custody cannot disclose the

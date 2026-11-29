@@ -13,6 +13,7 @@ import (
 
 	"github.com/faustbrian/go-capability/v2"
 	identity "github.com/faustbrian/go-identity"
+	identitypostgres "github.com/faustbrian/go-identity/postgres"
 	database "github.com/faustbrian/go-postgres"
 	"github.com/jackc/pgx/v5"
 )
@@ -108,11 +109,21 @@ func (i *Issuer) ReadMagicLinkOrigin(ctx context.Context, pool *database.Pool, p
 }
 
 func (i *Issuer) readIssuanceOrigin(ctx context.Context, pool *database.Pool, proof capability.Proof, purpose capability.Purpose, requireIssued, registration bool) (grant capability.Grant, command identity.CommandID, replayVersion uint32, superseded bool, err error) {
+	return i.readSelectedIssuanceOrigin(ctx, pool, proof, purpose, requireIssued, registration, nil)
+}
+
+func (i *Issuer) readSelectedIssuanceOrigin(ctx context.Context, pool *database.Pool, proof capability.Proof, purpose capability.Purpose, requireIssued, registration bool, recovery *ssoBreakGlassOriginScope) (grant capability.Grant, command identity.CommandID, replayVersion uint32, superseded bool, err error) {
 	if i == nil || i.service == nil || ctx == nil || pool == nil || pool.Raw() == nil {
 		return grant, command, replayVersion, false, invalid()
 	}
 	if _, purposeErr := capability.NewPurpose(string(purpose)); purposeErr != nil {
 		return grant, command, replayVersion, false, invalid()
+	}
+	if recovery != nil && (purpose != ssoBreakGlassConsumePurpose || !requireIssued || registration) {
+		return grant, command, replayVersion, false, invalid()
+	}
+	if purpose == ssoBreakGlassConsumePurpose && recovery == nil {
+		return grant, command, replayVersion, false, identity.ForbiddenError{}
 	}
 	ctx, stop := context.WithTimeout(ctx, i.timeout)
 	defer stop()
@@ -130,7 +141,14 @@ func (i *Issuer) readIssuanceOrigin(ctx context.Context, pool *database.Pool, pr
 	if err = issuerContext(ctx); err != nil {
 		return
 	}
-	grant, err = i.service.Verify(ctx, proof, purpose, i.audience)
+	if recovery != nil {
+		grant, err = i.authenticateSSOBreakGlassOrigin(ctx, proof, recovery.tenant, recovery.organization, recovery.policy)
+		if err != nil {
+			return
+		}
+	} else {
+		grant, err = i.service.Verify(ctx, proof, purpose, i.audience)
+	}
 	if err != nil {
 		if errors.Is(err, capability.ErrInvalidConfiguration) || errors.Is(err, capability.ErrKeyResolution) || errors.Is(err, capability.ErrRevocationUnknown) {
 			err = identity.UnavailableError{}
@@ -176,12 +194,22 @@ func (i *Issuer) readIssuanceOrigin(ctx context.Context, pool *database.Pool, pr
 		err = identity.ForbiddenError{}
 		return
 	}
+	if recovery != nil && (v.CorrelationID != origin || !i.ssoBreakGlassOriginPayload(v, recovery.tenant, recovery.organization, recovery.policy)) {
+		err = identity.ForbiddenError{}
+		return
+	}
 	replayVersion = uint32(keyVersion)
 	if i.keys[replayVersion] == ([32]byte{}) {
 		err = identity.UnavailableError{}
 		return
 	}
-	plan, planErr := i.grantPlan(identity.CommandBinding{TenantID: identity.TenantID(v.Tenant)}, identity.UserID(v.Subject), grant, replayVersion)
+	var plan identitypostgres.CapabilityPlan
+	var planErr error
+	if recovery != nil {
+		plan, planErr = i.grantReplayPlan(grant, replayVersion)
+	} else {
+		plan, planErr = i.grantPlan(identity.CommandBinding{TenantID: identity.TenantID(v.Tenant)}, identity.UserID(v.Subject), grant, replayVersion)
+	}
 	canonical, canonicalErr := capability.CanonicalPayload(v, i.limits)
 	digest := sha256.Sum256(canonical)
 	clear(canonical)

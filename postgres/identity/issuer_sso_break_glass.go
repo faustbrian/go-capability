@@ -73,10 +73,14 @@ func ssoBreakGlassInstant(instant time.Time) bool {
 // Signed payload guards also run when encrypted original custody is restored
 // and when a sealed Work rederives replay metadata, not just during preparation.
 func ssoBreakGlassPayload(b identity.CommandBinding, p capability.Payload) bool {
+	return ssoBreakGlassBinding(b) && ssoBreakGlassPayloadProfile(p) &&
+		p.Subject == string(b.UserID) && p.Tenant == string(b.TenantID) && p.Resource == b.RecordID && p.CorrelationID == b.CorrelationID
+}
+
+func ssoBreakGlassPayloadProfile(p capability.Payload) bool {
 	encoded := p.Caveats[ssoBreakGlassPolicyCaveat]
 	version, err := strconv.ParseUint(encoded, 10, 64)
-	return ssoBreakGlassBinding(b) && p.Version == 1 && p.Operation == string(ssoBreakGlassConsumePurpose) &&
-		p.Subject == string(b.UserID) && p.Tenant == string(b.TenantID) && p.Resource == b.RecordID && p.CorrelationID == b.CorrelationID &&
+	return p.Version == 1 && p.Operation == string(ssoBreakGlassConsumePurpose) &&
 		!p.Bearer && p.MaxUses == 1 && len(p.Audiences) == 1 && p.Audiences[0] == ssoBreakGlassAudience &&
 		ssoBreakGlassInstant(p.IssuedAt) && ssoBreakGlassInstant(p.NotBefore) && p.NotBefore.Equal(p.IssuedAt) &&
 		ssoBreakGlassInstant(p.ExpiresAt) && p.ExpiresAt.Equal(p.IssuedAt.Add(ssoBreakGlassLifetime)) &&

@@ -373,8 +373,6 @@ func (i *Issuer) grantPlan(b identity.CommandBinding, subject identity.UserID, g
 
 func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
 	v := g.Payload()
-	digest := g.EnvelopeDigest()
-	key := i.keys[version]
 	if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
@@ -390,7 +388,24 @@ func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g c
 	if ssoIssuanceOperation(b) && !ssoIssuancePayload(b, v) {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
-	if key == ([32]byte{}) || digest == ([32]byte{}) || v.Subject != subject || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
+	if v.Subject != subject || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
+	return i.grantReplayPlan(g, version)
+}
+
+// grantReplayPlan derives metadata from authenticated original envelope custody.
+// It is not workflow admission: callers must first enforce their exact payload
+// and purpose. Keeping this cryptographic derivation separate lets an origin
+// reader authenticate existing issuance without inventing an issuer binding.
+func (i *Issuer) grantReplayPlan(g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
+	if i == nil {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
+	v := g.Payload()
+	digest := g.EnvelopeDigest()
+	key := i.keys[version]
+	if key == ([32]byte{}) || digest == ([32]byte{}) {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
 	if _, err := capability.CanonicalPayload(v, i.limits); err != nil {
