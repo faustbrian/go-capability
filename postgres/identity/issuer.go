@@ -142,12 +142,19 @@ func (i *Issuer) preparePlan(ctx context.Context, b identity.CommandBinding, pla
 }
 
 func (i *Issuer) prepareSelectedPlan(ctx context.Context, b identity.CommandBinding, plan identitypostgres.CapabilityIssuancePlan, inputs []capability.Payload, fixedChallengeID, breakGlass bool) (out PreparedIssuance, err error) {
+	return i.prepareTransferSelectedPlan(ctx, b, plan, inputs, fixedChallengeID, breakGlass, false)
+}
+
+func (i *Issuer) prepareTransferSelectedPlan(ctx context.Context, b identity.CommandBinding, plan identitypostgres.CapabilityIssuancePlan, inputs []capability.Payload, fixedChallengeID, breakGlass, sessionTransfer bool) (out PreparedIssuance, err error) {
 	registration, resetRecipient, magicLinkRecipient, mfaSubject := plan.RegistrationUserID, plan.ResetRecipientUserID, plan.MagicLinkRecipientUserID, plan.MFAContinuationUserID
 	subject, valid := issuerPlanSubject(b, plan)
 	if i == nil || i.service == nil || ctx == nil || !valid || len(inputs) == 0 || len(inputs) > 16 || (resetRecipient != "" || magicLinkRecipient != "" || mfaSubject != "" || oauthRPIssuanceOperation(b) || ssoIssuanceOperation(b) || oneTapIssuanceOperation(b) || oauthProxyStartIssuanceOperation(b)) && len(inputs) != 1 || fixedChallengeID != (mfaSubject != "") {
 		return out, invalid()
 	}
 	if breakGlass != ssoBreakGlassSelected(b) || breakGlass && (i.audience != ssoBreakGlassAudience || len(inputs) != 1) {
+		return out, invalid()
+	}
+	if sessionTransfer != sessionTransferSelected(b) || sessionTransfer && (!sessionTransferBinding(b) || len(inputs) != 1 || registration != "" || resetRecipient != "" || magicLinkRecipient != "" || mfaSubject != "") {
 		return out, invalid()
 	}
 	ctx, cancel := context.WithTimeout(ctx, i.timeout)
@@ -169,6 +176,9 @@ func (i *Issuer) prepareSelectedPlan(ctx context.Context, b identity.CommandBind
 		}
 	}()
 	for _, v := range inputs {
+		if (v.Operation == string(sessionTransferPurpose)) != sessionTransfer || !sessionTransferGrantAllowed(b, v) {
+			return out, invalid()
+		}
 		if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
 			return out, invalid()
 		}
@@ -330,7 +340,13 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 	if ssoBreakGlassSelected(b) && (i.audience != ssoBreakGlassAudience || len(p.Grants) != 1) {
 		return invalid()
 	}
+	if sessionTransferSelected(b) && (!sessionTransferBinding(b) || len(p.Grants) != 1 || p.RegistrationUserID != "" || p.ResetRecipientUserID != "" || p.MagicLinkRecipientUserID != "" || p.MFAContinuationUserID != "") {
+		return invalid()
+	}
 	for n, v := range p.Grants {
+		if (v.Purpose == sessionTransferPurpose) != sessionTransferSelected(b) {
+			return invalid()
+		}
 		if !ssoBreakGlassPurposeAllowed(b, v.Purpose) {
 			return invalid()
 		}
@@ -373,6 +389,9 @@ func (i *Issuer) grantPlan(b identity.CommandBinding, subject identity.UserID, g
 
 func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
 	v := g.Payload()
+	if !sessionTransferGrantAllowed(b, v) {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
 	if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}

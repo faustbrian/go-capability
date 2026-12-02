@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Prepare original one-use session-transfer proofs for the exact self-user
+  source command and authenticate unused durable originals before target use.
+  Bind source session/family versions, exact HTTPS target audience/origin and
+  cookie policy with a separate signed digest and an exclusive three-minute
+  deadline. Generic issuance cannot borrow the transfer purpose. Preparation
+  does not stage, reserve, consume or mutate sessions; the existing participant
+  retains atomic consumption and recovery. No migration or dependency changes.
+
 - Validate an issued, unused private OAuth session-token proof against its
   original issuing command, exact signed scope, and one-minute deadline.
   Keep the original replay-key version without reserving or consuming it.
