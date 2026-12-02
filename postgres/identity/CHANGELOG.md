@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Validate an issued, unused private OAuth session-token proof against its
+  original issuing command, exact signed scope, and one-minute deadline.
+  Keep the original replay-key version without reserving or consuming it.
+
 - Read exact issued, unused SSO emergency-recovery origins through a dedicated
   authenticated scope check and existing indexed issuance provenance. Preserve
   retained replay metadata and strict original time; generic readers reject the
