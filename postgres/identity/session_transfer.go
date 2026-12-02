@@ -196,16 +196,15 @@ func sessionTransferOrigin(origin string) bool {
 func sessionTransferDigest(scope SessionTransferScope) string {
 	hash := sha256.New()
 	_, _ = hash.Write([]byte("golib/capability/identity-session-transfer/v1\x00"))
-	var size [4]byte
+	var framed [8]byte
 	for _, field := range []string{string(scope.TenantID), string(scope.UserID), scope.SourceSessionID, scope.SourceFamilyID, scope.TargetAudience, scope.TargetOrigin} {
-		binary.BigEndian.PutUint32(size[:], uint32(len(field)))
-		_, _ = hash.Write(size[:])
+		binary.BigEndian.PutUint64(framed[:], uint64(len(field)))
+		_, _ = hash.Write(framed[:])
 		_, _ = hash.Write([]byte(field))
 	}
-	var version [8]byte
 	for _, v := range []uint64{scope.SourceSessionVersion, scope.SourceFamilyVersion} {
-		binary.BigEndian.PutUint64(version[:], v)
-		_, _ = hash.Write(version[:])
+		binary.BigEndian.PutUint64(framed[:], v)
+		_, _ = hash.Write(framed[:])
 	}
 	cookies := byte(0)
 	if scope.TargetCookies {
