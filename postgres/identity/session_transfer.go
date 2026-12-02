@@ -30,15 +30,24 @@ const sessionTransferBindingCaveat = "identity.session.transfer.binding"
 // explicit cookie policy, not a request-selected permission. The native owner
 // supplies authenticated scope and rechecks source authority during consumption.
 type SessionTransferScope struct {
-	TenantID             identity.TenantID
-	UserID               identity.UserID
-	SourceSessionID      string
-	SourceFamilyID       string
-	TargetAudience       string
-	TargetOrigin         string
+	// TenantID binds the source and target to the same tenant.
+	TenantID identity.TenantID
+	// UserID is the authenticated source session's user.
+	UserID identity.UserID
+	// SourceSessionID identifies the source session and issuance command record.
+	SourceSessionID string
+	// SourceFamilyID preserves the source's session family at the target.
+	SourceFamilyID string
+	// TargetAudience is the sole configured audience, equal to IssuerConfig.Audience.
+	TargetAudience string
+	// TargetOrigin is the exact canonical HTTPS origin authorized for the target.
+	TargetOrigin string
+	// SourceSessionVersion binds the proof to a positive source session revision.
 	SourceSessionVersion uint64
-	SourceFamilyVersion  uint64
-	TargetCookies        bool
+	// SourceFamilyVersion binds the proof to a positive source family revision.
+	SourceFamilyVersion uint64
+	// TargetCookies binds the target's explicit cookie-issuance policy.
+	TargetCookies bool
 }
 
 // PrepareSessionTransfer signs one original transfer proof for the exact self-user
