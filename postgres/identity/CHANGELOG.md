@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Prepare one original native privacy-export download grant with its trusted
+  canonical ID and complete artifact/session claims. Rotate only unused
+  predecessors for the exact tenant, subject and export across fresh sessions
+  and publication generations in the original coordinator transaction. Retain
+  used/terminal recovery evidence and deny superseded grants at existing
+  current-issued/one-use boundaries. Forward migrations 006–008 expand the
+  existing constraint and add a concurrent partial candidate index; no download
+  consumption profile or public download is enabled.
+
 - Prepare original one-use session-transfer proofs for the exact self-user
   source command and authenticate unused durable originals before target use.
   Bind source session/family versions, exact HTTPS target audience/origin and

@@ -1,5 +1,37 @@
 # Identity capability PostgreSQL participant
 
+`issuer.PreparePrivacyExportDownload(ctx, binding, payload)` prepares one
+subject-bound, one-use `identity.privacy-export.download` grant only for the
+exact self-user `identity.privacy-export.download-capability-issue` /
+`identity.privacy-export.download-capability-issue.native-v1` v1 command.
+Its record is the canonical export ID. The native owner supplies and retains
+the canonical capability ID and the root download profile's nine signed
+artifact, epoch, publication, session and origin caveats. The original maximum
+five-minute UTC-second window cannot exceed the artifact expiry. Generic
+issuance and foreign plans cannot select this purpose.
+
+Before taking account, session or export row locks in its registered Apply,
+the native owner computes `PrivacyExportDownloadScopeFromBinding(binding)`
+and calls `LockPrivacyExportDownloadSupersession(ctx, work, owner, scope)`.
+After reconstructing current authority, its artifact-derived payload must
+produce the same `PrivacyExportDownloadScopeFromPayload` family. Original
+`CapabilityIssuanceWork` persistence registers that exact tenant/subject/export
+family and supersedes unused issued/reserved predecessors, including a
+different session, audience or publication generation. Used and terminal
+evidence and consuming-command recovery custody remain intact. Historical
+origin reads remain available; current-issued and one-use predicates deny
+superseded originals. No download-consumption profile or download is enabled.
+
+Install forward migrations 006–008 before activating the native issuer. They
+preserve 001–005 and the existing constraint identity, expand the constrained
+purpose with a five-second lock wait, validate separately, and build the
+partial candidate index concurrently through the existing migration runner's
+`NoTransaction` lifecycle. Do not wrap 008 in a transaction. A failed concurrent
+build remains a migration recovery concern; confirm and remove its invalid
+index through the existing runner recovery procedure before retrying. Reverting
+application code must retain these additive migrations and invalidation data;
+downgrade is unsupported. No backfill or alternative ledger is introduced.
+
 `issuer.PrepareAccountLinkConsumption(ctx, command, proof, originalReplayVersion)`
 reauthenticates an already-issued canonical explicit self-link proof before
 counter enrichment. The root command constructor binds the full provider,

@@ -138,6 +138,9 @@ func TestPublicCoordinatorComposition(t *testing.T) {
 	if _, err := install.Exec(ctx, auditpostgres.FreshInstallPreflightSQL()); err != nil {
 		t.Fatal(err)
 	}
+	// This fixture bootstraps the independent suppliers on a clean owned
+	// database. A concurrent index must run after the schema transaction.
+	var standaloneMigrations []string
 	for _, source := range []fs.FS{auditpostgres.Migrations(), outboxpostgres.Migrations(), identityoutbox.Migrations(), identitycapability.Migrations()} {
 		entries, err := fs.ReadDir(source, ".")
 		if err != nil {
@@ -148,7 +151,15 @@ func TestPublicCoordinatorComposition(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := install.Exec(ctx, strings.Split(string(contents), "-- +migrations Down")[0]); err != nil {
+			up := strings.SplitN(string(contents), "-- +migrations Down", 2)[0]
+			if strings.Contains(up, "-- +migrations NoTransaction") {
+				standaloneMigrations = append(standaloneMigrations, up)
+				continue
+			}
+			if len(standaloneMigrations) != 0 {
+				t.Fatal("transactional supplier migration follows standalone fixture migrations", entry.Name())
+			}
+			if _, err := install.Exec(ctx, up); err != nil {
 				t.Fatal("owned install failed", entry.Name(), err)
 			}
 		}
@@ -157,6 +168,11 @@ func TestPublicCoordinatorComposition(t *testing.T) {
 		t.Fatal(err)
 	}
 	rolesOwned = true
+	for _, up := range standaloneMigrations {
+		if _, err := db.ExecContext(ctx, up); err != nil {
+			t.Fatal("standalone supplier migration failed", err)
+		}
+	}
 	deliveryRunner, err := migrations.NewRunner(deliverypostgres.MigrationSource{Base: identitypostgres.MigrationSource{}, Version: 10, WorkerVersion: 11, PolicyVersion: 12, KeyedVersion: 13, StateVersion: 14}, backend)
 	if err != nil {
 		t.Fatal(err)

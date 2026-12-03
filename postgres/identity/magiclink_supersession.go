@@ -85,7 +85,7 @@ const magicLinkRegisterScopeSQL = `UPDATE public.capability_identity_one_use SET
 const magicLinkSupersedeSQL = `UPDATE public.capability_identity_one_use SET superseded_by_command_id=$3 WHERE tenant_id=$1 AND purpose='identity.magic-link.consume' AND supersession_scope=$2 AND origin_command_id<>$3 AND state IN ('issued','reserved') AND uses=0 AND superseded_by_command_id IS NULL`
 
 func lockMagicLinkInput(ctx context.Context, b identitypostgres.CapabilityReservationBinding, exec func(context.Context, string, ...any) (int64, error)) error {
-	if b.Plan.Purpose != "identity.magic-link.consume" && !managedVerificationSupersession(b) {
+	if b.Plan.Purpose != "identity.magic-link.consume" && b.Plan.Purpose != privacyDownloadPurpose && !managedVerificationSupersession(b) {
 		return nil
 	}
 	n, err := exec(ctx, magicLinkIssuedScopeLockSQL, inputArgs(b)...)
@@ -99,7 +99,7 @@ func lockMagicLinkInput(ctx context.Context, b identitypostgres.CapabilityReserv
 }
 
 func activeCapabilitySQL(sql string, b identitypostgres.CapabilityReservationBinding) string {
-	if b.Plan.Purpose != "identity.magic-link.consume" && !managedVerificationSupersession(b) {
+	if b.Plan.Purpose != "identity.magic-link.consume" && b.Plan.Purpose != privacyDownloadPurpose && !managedVerificationSupersession(b) {
 		return sql
 	}
 	if strings.HasSuffix(sql, " FOR UPDATE") {

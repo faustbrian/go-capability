@@ -146,6 +146,11 @@ func (i *Issuer) prepareSelectedPlan(ctx context.Context, b identity.CommandBind
 }
 
 func (i *Issuer) prepareTransferSelectedPlan(ctx context.Context, b identity.CommandBinding, plan identitypostgres.CapabilityIssuancePlan, inputs []capability.Payload, fixedChallengeID, breakGlass, sessionTransfer bool) (out PreparedIssuance, err error) {
+	return i.prepareOriginalSelectedPlan(ctx, b, plan, inputs, originalIssuanceSelection{fixedChallengeID: fixedChallengeID, breakGlass: breakGlass, sessionTransfer: sessionTransfer})
+}
+
+func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.CommandBinding, plan identitypostgres.CapabilityIssuancePlan, inputs []capability.Payload, selection originalIssuanceSelection) (out PreparedIssuance, err error) {
+	fixedChallengeID, breakGlass, sessionTransfer := selection.fixedChallengeID, selection.breakGlass, selection.sessionTransfer
 	registration, resetRecipient, magicLinkRecipient, mfaSubject := plan.RegistrationUserID, plan.ResetRecipientUserID, plan.MagicLinkRecipientUserID, plan.MFAContinuationUserID
 	subject, valid := issuerPlanSubject(b, plan)
 	if i == nil || i.service == nil || ctx == nil || !valid || len(inputs) == 0 || len(inputs) > 16 || (resetRecipient != "" || magicLinkRecipient != "" || mfaSubject != "" || oauthRPIssuanceOperation(b) || ssoIssuanceOperation(b) || oneTapIssuanceOperation(b) || oauthProxyStartIssuanceOperation(b)) && len(inputs) != 1 || fixedChallengeID != (mfaSubject != "") {
@@ -155,6 +160,9 @@ func (i *Issuer) prepareTransferSelectedPlan(ctx context.Context, b identity.Com
 		return out, invalid()
 	}
 	if sessionTransfer != sessionTransferSelected(b) || sessionTransfer && (!sessionTransferBinding(b) || len(inputs) != 1 || registration != "" || resetRecipient != "" || magicLinkRecipient != "" || mfaSubject != "") {
+		return out, invalid()
+	}
+	if selection.privacyDownload != privacyDownloadIssuanceSelected(b) || selection.privacyDownload && len(inputs) != 1 {
 		return out, invalid()
 	}
 	ctx, cancel := context.WithTimeout(ctx, i.timeout)
@@ -176,6 +184,9 @@ func (i *Issuer) prepareTransferSelectedPlan(ctx context.Context, b identity.Com
 		}
 	}()
 	for _, v := range inputs {
+		if !privacyDownloadGrantAllowed(b, v) {
+			return out, invalid()
+		}
 		if (v.Operation == string(sessionTransferPurpose)) != sessionTransfer || !sessionTransferGrantAllowed(b, v) {
 			return out, invalid()
 		}
@@ -197,13 +208,14 @@ func (i *Issuer) prepareTransferSelectedPlan(ctx context.Context, b identity.Com
 		if oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
 			return out, invalid()
 		}
-		if !fixedChallengeID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && v.Operation != "identity.password.reset-complete" || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
+		preserveID := fixedChallengeID || selection.privacyDownload
+		if !preserveID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && v.Operation != "identity.password.reset-complete" || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
 			return out, invalid()
 		}
 		if _, e := i.verificationTarget(v); e != nil {
 			return out, e
 		}
-		if !fixedChallengeID {
+		if !preserveID {
 			id, e := identity.NewSubjectID()
 			if e != nil {
 				return out, identity.UnavailableError{}
@@ -343,7 +355,13 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 	if sessionTransferSelected(b) && (!sessionTransferBinding(b) || len(p.Grants) != 1 || p.RegistrationUserID != "" || p.ResetRecipientUserID != "" || p.MagicLinkRecipientUserID != "" || p.MFAContinuationUserID != "") {
 		return invalid()
 	}
+	if privacyDownloadIssuanceSelected(b) && len(p.Grants) != 1 {
+		return invalid()
+	}
 	for n, v := range p.Grants {
+		if !privacyDownloadPurposeAllowed(b, v.Purpose) {
+			return invalid()
+		}
 		if (v.Purpose == sessionTransferPurpose) != sessionTransferSelected(b) {
 			return invalid()
 		}
@@ -389,6 +407,9 @@ func (i *Issuer) grantPlan(b identity.CommandBinding, subject identity.UserID, g
 
 func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
 	v := g.Payload()
+	if !privacyDownloadGrantAllowed(b, v) {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
 	if !sessionTransferGrantAllowed(b, v) {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
@@ -548,6 +569,15 @@ func (i *Issuer) PersistCapabilityIssuance(ctx context.Context, w identitypostgr
 				return err
 			}
 		}
+		if cp.Purpose == privacyDownloadPurpose {
+			scope, err := PrivacyExportDownloadScopeFromPayload(v)
+			if err != nil {
+				return invalid()
+			}
+			if err := persistPrivacyDownloadSupersession(ctx, string(b.Command.TenantID), string(b.Command.CommandID), cp.CapabilityID, scope, w.Exec); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -665,6 +695,9 @@ func issuerSubject(b identity.CommandBinding, registration identity.UserID) (str
 // Reset selection is not a general anonymous subject override. Keep signup's
 // historical rules intact and bind the independent existing-recipient profile.
 func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) (string, bool) {
+	if privacyDownloadIssuanceSelected(b) {
+		return string(b.UserID), privacyDownloadIssuanceBinding(b) && p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
+	}
 	if ssoBreakGlassSelected(b) {
 		return ssoBreakGlassSubject(b, p)
 	}

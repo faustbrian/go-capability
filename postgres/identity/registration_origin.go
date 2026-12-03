@@ -173,7 +173,7 @@ func (i *Issuer) readSelectedIssuanceOrigin(ctx context.Context, pool *database.
 	var storedScope []byte
 	_, managedFamily := v.Caveats["email.supersession"]
 	managedFamily = managedFamily && purpose == "identity.identifier.verify" && v.Caveats["email.profile"] == "management-v1"
-	if purpose == "identity.magic-link.consume" || managedFamily {
+	if purpose == "identity.magic-link.consume" || purpose == privacyDownloadPurpose || managedFamily {
 		columns += `,supersession_scope,superseded_by_command_id IS NOT NULL`
 		active += ` AND superseded_by_command_id IS NULL`
 		destinations = append(destinations, &storedScope, &superseded)
@@ -229,6 +229,12 @@ func (i *Issuer) readSelectedIssuanceOrigin(ctx context.Context, pool *database.
 	if managedFamily {
 		scope, scopeErr := ManagedEmailScopeFromPayload(v)
 		if scopeErr != nil || v.CorrelationID != origin || !hmac.Equal(storedScope, scope.digest[:]) {
+			err = identity.ForbiddenError{}
+		}
+	}
+	if purpose == privacyDownloadPurpose {
+		scope, scopeErr := PrivacyExportDownloadScopeFromPayload(v)
+		if scopeErr != nil || !hmac.Equal(storedScope, scope.digest[:]) {
 			err = identity.ForbiddenError{}
 		}
 	}
