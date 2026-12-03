@@ -28,15 +28,6 @@ func TestPrivacyDownloadConsumptionFromIssuedAPIRequiresExplicitNativeCustody(t 
 	}
 }
 
-func preparePrivacyDownloadConsumptionFromIssued(t testing.TB, i *Issuer, ctx context.Context, pool *database.Pool, b identity.CommandBinding, expected identity.PrivacyExportDownloadProofSpec, proof capability.Proof) (identity.PrivacyExportDownloadProofSpec, kernel.CapabilityPlan, error) {
-	t.Helper()
-	native, ok := any(i).(privacyDownloadIssuedConsumptionPreparer)
-	if !ok {
-		t.Fatal("native original-field completion from one current-issued read is unavailable")
-	}
-	return native.PreparePrivacyExportDownloadConsumptionFromIssued(ctx, pool, b, expected, proof)
-}
-
 type privacyDownloadConsumptionCase struct {
 	issuer                *Issuer
 	config                IssuerConfig

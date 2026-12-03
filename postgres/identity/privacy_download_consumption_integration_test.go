@@ -33,7 +33,7 @@ func TestPrivacyDownloadConsumptionIntegration(t *testing.T) {
 	prepareNative := func(t *testing.T, issuer *Issuer, ctx context.Context, b identity.CommandBinding, expected identity.PrivacyExportDownloadProofSpec, proof capability.Proof) (identity.PrivacyExportDownloadProofSpec, kernel.CapabilityPlan, error) {
 		t.Helper()
 		expected.ID, expected.IssuedAt, expected.ExpiresAt = "", time.Time{}, time.Time{}
-		return preparePrivacyDownloadConsumptionFromIssued(t, issuer, ctx, pool, b, expected, proof)
+		return issuer.PreparePrivacyExportDownloadConsumptionFromIssued(ctx, pool, b, expected, proof)
 	}
 	var before, after string
 	if err := conn.QueryRow(t.Context(), `SELECT row_to_json(c)::text FROM public.capability_identity_one_use c WHERE capability_id=$1`, stored.plan.CapabilityID).Scan(&before); err != nil {
@@ -47,7 +47,7 @@ func TestPrivacyDownloadConsumptionIntegration(t *testing.T) {
 	}
 	partial := fixture.expected
 	partial.ID, partial.IssuedAt, partial.ExpiresAt = "", time.Time{}, time.Time{}
-	completed, originalPlan, err := preparePrivacyDownloadConsumptionFromIssued(t, fixture.issuer, t.Context(), pool, fixture.consumption, partial, stored.proof)
+	completed, originalPlan, err := fixture.issuer.PreparePrivacyExportDownloadConsumptionFromIssued(t.Context(), pool, fixture.consumption, partial, stored.proof)
 	if err != nil || originalPlan != stored.plan || !reflect.DeepEqual(completed, fixture.expected) {
 		t.Fatal("native completion changed independent authority or original retained ID/window", err)
 	}
@@ -59,7 +59,7 @@ func TestPrivacyDownloadConsumptionIntegration(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			input := partial
 			mutate(&input)
-			completed, plan, err := preparePrivacyDownloadConsumptionFromIssued(t, fixture.issuer, t.Context(), pool, fixture.consumption, input, stored.proof)
+			completed, plan, err := fixture.issuer.PreparePrivacyExportDownloadConsumptionFromIssued(t.Context(), pool, fixture.consumption, input, stored.proof)
 			var invalid identity.InvalidInputError
 			if !errors.As(err, &invalid) || plan != (kernel.CapabilityPlan{}) || !reflect.DeepEqual(completed, identity.PrivacyExportDownloadProofSpec{}) {
 				t.Fatal("native completion accepted caller-selected original fields or returned partial custody", err)
