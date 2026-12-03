@@ -20,7 +20,33 @@ family and supersedes unused issued/reserved predecessors, including a
 different session, audience or publication generation. Used and terminal
 evidence and consuming-command recovery custody remain intact. Historical
 origin reads remain available; current-issued and one-use predicates deny
-superseded originals. No download-consumption profile or download is enabled.
+superseded originals. These issuer operations alone enable no download or
+consumption.
+
+`PreparePrivacyExportDownloadConsumption(ctx, pool, binding, expected, proof)`
+authenticates one current-issued original for the exact self-user
+`identity.privacy-export.download` / `identity.privacy-export.download.native-v1`
+v1 command, whose canonical record is the export. Supply the complete root
+`PrivacyExportDownloadProofSpec` from independent native custody. The existing
+reader authenticates durable original ID, signed timestamps, payload/envelope
+digests and family, denying unused-but-superseded, reserved, used or terminal
+grants. The root authorizer compares the complete sealed artifact, publication,
+session and server origin/audience; verifier skew cannot extend the window.
+
+When native custody has not yet loaded original ID/window, use
+`PreparePrivacyExportDownloadConsumptionFromIssued` with the same independent
+manifest, publication generation, session ID/version and server-owned
+origin/issuer/audience, but zero ID, IssuedAt and ExpiresAt. It completes only
+those original fields from the one authenticated current-issued read, compares
+all independent expectations, and returns the completed sensitive spec and
+plan. It does not decode unverified claims or perform a second verification/read.
+Caller-supplied original fields are rejected, and failures return both zero.
+
+Both preparers retain the authoritative stored replay-key version, expiry and
+bearer custody without signing, mutation, reservation, consumption or archive
+I/O. Native current session, identity/epoch, publication/hold, origin and policy
+authorization and atomic one-use download effects remain the sole protected
+Work's responsibility. A plan or completed spec is not permission to download.
 
 Install forward migrations 006–008 before activating the native issuer. They
 preserve 001–005 and the existing constraint identity, expand the constrained

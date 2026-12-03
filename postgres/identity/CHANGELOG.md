@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Prepare native privacy-export download consumption through the existing
+  authenticated current-issued reader and root exact-claim authorizer. Retain
+  original replay identity and exclusive expiry without mutations or proof
+  transfer. A native variant completes only ID/window from that same read when
+  all artifact, session and server expectations are independently supplied.
+  Current native authority and atomic one-use effects remain separate; no
+  schema, query or archive-I/O change is introduced.
+
 - Prepare one original native privacy-export download grant with its trusted
   canonical ID and complete artifact/session claims. Rotate only unused
   predecessors for the exact tenant, subject and export across fresh sessions

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	auth "github.com/faustbrian/go-authentication/v2"
+	proofauth "github.com/faustbrian/go-authentication/v3"
 	"github.com/faustbrian/go-authorization/v3"
 	"github.com/faustbrian/go-capability/v2"
 	identity "github.com/faustbrian/go-identity"
@@ -61,8 +62,8 @@ func phoneResetConsumptionFixture(t *testing.T, mutate func(*capability.Payload)
 		t.Fatal(err)
 	}
 	t.Cleanup(secret.Destroy)
-	sms, _ := auth.NewOneTimeCode("123456")
-	totp, _ := auth.NewOneTimeCode("654321")
+	sms, _ := proofauth.NewOneTimeCode("123456")
+	totp, _ := proofauth.NewOneTimeCode("654321")
 	input, err := identity.NewFeaturePhonePasswordResetInputCommand(spec, secret, proof, sms, totp)
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +142,7 @@ func TestPreparePhoneResetConsumptionPreservesOriginalJointCustodyAndReplay(t *t
 	if !ok || hash != "$synthetic$phone-replacement" || generatedProof.ValidateBounds(32, 4096) != nil {
 		t.Fatal("preparation consumed or changed generated custody")
 	}
-	for _, pair := range [][2]auth.OneTimeCode{{sms, generatedSMS}, {totp, generatedTOTP}} {
+	for _, pair := range [][2]proofauth.OneTimeCode{{sms, generatedSMS}, {totp, generatedTOTP}} {
 		want, _ := pair[0].CommandDigest([32]byte{1}, "test")
 		got, err := pair[1].CommandDigest([32]byte{1}, "test")
 		if err != nil || got != want {
