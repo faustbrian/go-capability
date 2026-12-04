@@ -749,11 +749,13 @@ prove the complete journal-retention/restart journey.
 
 For an existing verified recipient, use
 `issuer.PrepareResetRecipient(ctx, originalBinding, userID, payload)` under the
-exact anonymous `identity.password.reset-request` / `password-reset-request`
-profile. It prepares exactly one `identity.password.reset-complete` grant and
+exact anonymous `identity.password.reset-request` operation with schema
+`password-reset-request` or `password-reset-request-captcha`, version 1.
+It prepares exactly one `identity.password.reset-complete` grant and
 freezes `ResetRecipientUserID` without replacing the originating command's
 anonymous scope. Signup selection is mutually exclusive. The issuer preparation
-codec authenticates this target while preserving old ordinary/signup custody.
+codec authenticates this target and the original schema; custody cannot be
+restored using the other schema. Ordinary reset and signup custody are unchanged.
 Native staging additionally requires the exact invocation's primary verified
 email and password-credential fence, with matching original grant scope and
 versions. Preparation is not recovery eligibility: current factor policy,

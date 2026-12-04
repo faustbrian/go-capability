@@ -255,7 +255,8 @@ func (i *Issuer) PrepareRegistration(ctx context.Context, b identity.CommandBind
 }
 
 // PrepareResetRecipient prepares exactly one reset-complete grant for an
-// existing user under the unchanged anonymous password-reset-request command.
+// existing user under the original anonymous password reset request, with or
+// without the opt-in CAPTCHA profile.
 // The bounded, pre-transaction call grants no recovery eligibility, performs no
 // SQL and does not prove current account, credential or factor authority. The
 // kernel requires this exact recipient's primary fence before staging; the
@@ -740,6 +741,9 @@ func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityI
 		return issuerSubject(b, p.RegistrationUserID)
 	}
 	op := identity.FeatureOperation{Owner: "identity/password", OperationID: "identity.password.reset-request", SchemaID: "password-reset-request", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordOmitted, SubjectRequirement: identity.FeatureSubjectAnonymousFlow}
+	if b.SchemaID == "password-reset-request-captcha" {
+		op.SchemaID = "password-reset-request-captcha"
+	}
 	return string(p.ResetRecipientUserID), p.RegistrationUserID == "" && issuerText(string(p.ResetRecipientUserID)) && b.UserID == "" && b.AnonymousFlowID != "" && b.ValidateFor(op) == nil
 }
 func issuerContext(ctx context.Context) error {

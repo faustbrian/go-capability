@@ -17,8 +17,16 @@ func resetIssuerBinding(b identity.CommandBinding) identity.CommandBinding {
 }
 
 func TestResetRecipientIssuerPreservesOriginAndEncryptedCustody(t *testing.T) {
+	for _, schema := range []string{"password-reset-request", "password-reset-request-captcha"} {
+		t.Run(schema, func(t *testing.T) { testResetRecipientIssuerCustody(t, schema) })
+	}
+}
+
+func testResetRecipientIssuerCustody(t *testing.T, schema string) {
+	t.Helper()
 	i, config, binding, payload := issuerFixture(t)
 	b := resetIssuerBinding(binding)
+	b.SchemaID = schema
 	payload.Subject, payload.Operation = "existing-user", "identity.password.reset-complete"
 	p, err := i.PrepareResetRecipient(context.Background(), b, "existing-user", payload)
 	if err != nil {
@@ -43,6 +51,14 @@ func TestResetRecipientIssuerPreservesOriginAndEncryptedCustody(t *testing.T) {
 	g := restored.state.grants[0]
 	if g.Payload().Subject != "existing-user" || g.Payload().Operation != payload.Operation || g.EnvelopeDigest() != plan.Grants[0].ProofFingerprint {
 		t.Fatal("restoration reissued or retargeted grant")
+	}
+	other := b
+	other.SchemaID = "password-reset-request-captcha"
+	if other.SchemaID == b.SchemaID {
+		other.SchemaID = "password-reset-request"
+	}
+	if out, err := codec.RestorePreparation(context.Background(), other, 7, plan, wire); err == nil || out.state != nil {
+		t.Fatal("reset custody restored under a different admitted schema")
 	}
 	again, err := codec.CheckpointPreparation(context.Background(), p, 7, nil)
 	if err != nil || !bytes.Equal(wire, again) {
@@ -84,6 +100,9 @@ func TestResetRecipientIssuerRejectsForeignProfiles(t *testing.T) {
 		func(b *identity.CommandBinding, _ *identity.UserID, _ *capability.Payload) { b.AnonymousFlowID = "" },
 		func(b *identity.CommandBinding, _ *identity.UserID, _ *capability.Payload) {
 			b.OperationID = "identity.password.signup"
+		},
+		func(b *identity.CommandBinding, _ *identity.UserID, _ *capability.Payload) {
+			b.SchemaID = "password-reset-request-other"
 		},
 		func(b *identity.CommandBinding, _ *identity.UserID, _ *capability.Payload) { b.SchemaVersion++ },
 		func(_ *identity.CommandBinding, u *identity.UserID, _ *capability.Payload) { *u = "" },

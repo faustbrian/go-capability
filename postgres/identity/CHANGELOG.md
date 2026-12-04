@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Prepare a single email-reset grant for the exact anonymous CAPTCHA reset
+  request schema. Preserve the original schema and verified recipient in
+  encrypted custody; the native workflow still owns CAPTCHA, recipient
+  authorization and the transaction. Classic reset and phone are unchanged.
+
 - Prepare native privacy-export download consumption through the existing
   authenticated current-issued reader and root exact-claim authorizer. Retain
   original replay identity and exclusive expiry without mutations or proof
