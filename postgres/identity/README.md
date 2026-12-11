@@ -778,6 +778,15 @@ name is not readiness. The index includes retained terminal and consumed
 grants, since their delivery messages may still exist. It adds no authority,
 changes no rows, and is not required for ordinary reset or proof consumption.
 
+Install `MagicLinkDeliveryIndexMigrations()` only for a consumer that looks up
+retained original magic-link commands by tenant and subject. Apply the default
+history first, then run the concurrent step in
+`MagicLinkDeliveryIndexMigrationNamespace`. The index includes superseded and
+terminal grants, is independent of the reset index, and changes no issuance or
+proof-consumption behavior. It selects candidate origins, not proof of account
+ownership or authority to erase delivery; an interrupted, invalid build is not
+ready for use.
+
 Use `issuer.PrepareRegistration(ctx, originalBinding, newUserID, payloads)` for
 the exact anonymous `identity.password.signup` / `password-signup` v1 profile.
 Every payload must target that prospective user, the original tenant and the

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Offer a separate concurrent index to find retained original magic-link
+  delivery commands by tenant and subject, including superseded and terminal
+  grants. Default and reset-specific migration histories remain unchanged.
+
 - Offer a separate concurrent index to find original email-reset delivery
   commands by account, including retained terminal grants. Default migration
   history, issuance and consumption remain unchanged.

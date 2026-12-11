@@ -5,7 +5,7 @@ import (
 	"io/fs"
 )
 
-//go:embed migrations/*.sql reset-delivery-migrations/*.sql
+//go:embed migrations/*.sql reset-delivery-migrations/*.sql magic-link-delivery-migrations/*.sql
 var files embed.FS
 
 // Migrations returns additive forward-only migrations rooted at filenames. Use
@@ -26,5 +26,18 @@ const PasswordResetDeliveryIndexMigrationNamespace = "identity_capability_reset_
 // does not change issuance, proof consumption or the default migration history.
 func PasswordResetDeliveryIndexMigrations() fs.FS {
 	source, _ := fs.Sub(files, "reset-delivery-migrations")
+	return source
+}
+
+// MagicLinkDeliveryIndexMigrationNamespace owns the opt-in index ledger.
+const MagicLinkDeliveryIndexMigrationNamespace = "identity_capability_magic_link_delivery"
+
+// MagicLinkDeliveryIndexMigrations returns the separate forward-only
+// concurrent index migration for original native magic-link deliveries.
+// Apply Migrations first and run this source in its own namespace. The index
+// finds retained origins but does not authorize delivery cleanup or change
+// issuance, proof consumption or the default migration history.
+func MagicLinkDeliveryIndexMigrations() fs.FS {
+	source, _ := fs.Sub(files, "magic-link-delivery-migrations")
 	return source
 }
