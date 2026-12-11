@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Offer a separate concurrent index to find original email-reset delivery
+  commands by account, including retained terminal grants. Default migration
+  history, issuance and consumption remain unchanged.
+
 - Prepare a single email-reset grant for the exact anonymous CAPTCHA reset
   request schema. Preserve the original schema and verified recipient in
   encrypted custody; the native workflow still owns CAPTCHA, recipient

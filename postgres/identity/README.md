@@ -769,6 +769,15 @@ Nonmatching origin rows remain conflicting evidence, not absence. This vote
 does not certify delivery/audit/lifecycle owners or reconstruct success.
 Ordinary and signup missing-evidence recovery remains unchanged.
 
+Install `PasswordResetDeliveryIndexMigrations()` only for a consumer that
+needs bounded account lookup of original email-reset delivery commands. Apply
+the existing `Migrations()` history first, then run this separate concurrent
+index in `PasswordResetDeliveryIndexMigrationNamespace`. An interrupted build
+must be recovered through the migration owner; an invalid index with the same
+name is not readiness. The index includes retained terminal and consumed
+grants, since their delivery messages may still exist. It adds no authority,
+changes no rows, and is not required for ordinary reset or proof consumption.
+
 Use `issuer.PrepareRegistration(ctx, originalBinding, newUserID, payloads)` for
 the exact anonymous `identity.password.signup` / `password-signup` v1 profile.
 Every payload must target that prospective user, the original tenant and the

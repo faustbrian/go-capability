@@ -5,7 +5,7 @@ import (
 	"io/fs"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations/*.sql reset-delivery-migrations/*.sql
 var files embed.FS
 
 // Migrations returns additive forward-only migrations rooted at filenames. Use
@@ -16,3 +16,15 @@ var files embed.FS
 // retirement must use owned phases, never client-controlled inserts. The native
 // Issuer owns original inserts; retention/revocation phases remain unfinished.
 func Migrations() fs.FS { source, _ := fs.Sub(files, "migrations"); return source }
+
+// PasswordResetDeliveryIndexMigrationNamespace owns the opt-in index ledger.
+const PasswordResetDeliveryIndexMigrationNamespace = "identity_capability_reset_delivery"
+
+// PasswordResetDeliveryIndexMigrations returns the separate forward-only
+// concurrent index migration for original native email/password-reset delivery.
+// Apply Migrations first and run this source in its own namespace. Applying it
+// does not change issuance, proof consumption or the default migration history.
+func PasswordResetDeliveryIndexMigrations() fs.FS {
+	source, _ := fs.Sub(files, "reset-delivery-migrations")
+	return source
+}
