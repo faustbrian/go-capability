@@ -778,6 +778,15 @@ name is not readiness. The index includes retained terminal and consumed
 grants, since their delivery messages may still exist. It adds no authority,
 changes no rows, and is not required for ordinary reset or proof consumption.
 
+Install `PhoneResetDeliveryIndexMigrations()` only for a consumer that looks
+up retained phone-reset request origins by tenant and subject. Apply the
+default `Migrations()` history first, then run the separate concurrent,
+nontransactional step in `PhoneResetDeliveryIndexMigrationNamespace`. The
+index includes retained grants in all states for the exact phone reset
+completion purpose. It changes no issuance or verification and grants no
+erasure authority. An interrupted, invalid build is not ready; use the
+migration owner's index recovery before enabling a dependent consumer.
+
 Install `MagicLinkDeliveryIndexMigrations()` only for a consumer that looks up
 retained original magic-link commands by tenant and subject. Apply the default
 history first, then run the concurrent step in

@@ -5,7 +5,7 @@ import (
 	"io/fs"
 )
 
-//go:embed migrations/*.sql reset-delivery-migrations/*.sql magic-link-delivery-migrations/*.sql
+//go:embed migrations/*.sql reset-delivery-migrations/*.sql magic-link-delivery-migrations/*.sql phone-reset-delivery-migrations/*.sql
 var files embed.FS
 
 // Migrations returns additive forward-only migrations rooted at filenames. Use
@@ -39,5 +39,18 @@ const MagicLinkDeliveryIndexMigrationNamespace = "identity_capability_magic_link
 // issuance, proof consumption or the default migration history.
 func MagicLinkDeliveryIndexMigrations() fs.FS {
 	source, _ := fs.Sub(files, "magic-link-delivery-migrations")
+	return source
+}
+
+// PhoneResetDeliveryIndexMigrationNamespace owns the opt-in phone reset index ledger.
+const PhoneResetDeliveryIndexMigrationNamespace = "identity_capability_phone_reset_delivery"
+
+// PhoneResetDeliveryIndexMigrations returns the separate forward-only
+// concurrent origin index migration for original native phone password resets.
+// Apply Migrations first and run this source in its own namespace. The index
+// finds retained origins but does not authorize delivery cleanup or change
+// issuance, proof consumption or any existing migration history.
+func PhoneResetDeliveryIndexMigrations() fs.FS {
+	source, _ := fs.Sub(files, "phone-reset-delivery-migrations")
 	return source
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Offer a separate concurrent index to find retained original phone password
+  reset requests by account. Default and existing optional histories remain
+  unchanged; the index grants no reset or erasure authority.
+
 - Offer a separate concurrent index to find retained original magic-link
   delivery commands by tenant and subject, including superseded and terminal
   grants. Default and reset-specific migration histories remain unchanged.
