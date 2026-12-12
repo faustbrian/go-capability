@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Verify the original MFA continuation child for exact trusted-device use.
+  Keep the original purpose, scope, exclusive expiry and replay identity.
+
 - Offer a separate concurrent index to find retained original phone password
   reset requests by account. Default and existing optional histories remain
   unchanged; the index grants no reset or erasure authority.

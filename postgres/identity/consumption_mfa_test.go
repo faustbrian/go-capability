@@ -30,7 +30,15 @@ func mfaConsumptionFixture(t *testing.T) (*Issuer, IssuerConfig, identity.Comman
 }
 
 func TestPrepareMFAConsumptionPreservesOriginalChild(t *testing.T) {
+	for _, method := range []string{"totp-verify", "trusted-device-use"} {
+		t.Run(method, func(t *testing.T) { testPrepareMFAConsumptionPreservesOriginalChild(t, method) })
+	}
+}
+
+func testPrepareMFAConsumptionPreservesOriginalChild(t *testing.T, method string) {
+	t.Helper()
 	i, config, b, p, scope := mfaConsumptionFixture(t)
+	b.OperationID, b.SchemaID = "identity.mfa."+method, "mfa-"+method
 	origin := b
 	origin.OperationID, origin.SchemaID = "identity.magic-link.consume", "magic-link-consume"
 	prepared, err := i.PrepareMFAContinuation(context.Background(), origin, p)
@@ -51,7 +59,7 @@ func TestPrepareMFAConsumptionPreservesOriginalChild(t *testing.T) {
 	if !ok {
 		t.Fatal("native MFA child consumption preparation is missing")
 	}
-	for _, method := range []string{"totp-verify", "otp-verify", "recovery-use", "security-key-assert-verify"} {
+	for _, method := range []string{"totp-verify", "otp-verify", "recovery-use", "security-key-assert-verify", "trusted-device-use"} {
 		binding := b
 		binding.OperationID = "identity.mfa." + method
 		binding.SchemaID = "mfa-" + method
@@ -88,6 +96,17 @@ func TestPrepareMFAConsumptionPreservesOriginalChild(t *testing.T) {
 		"operation": func(b *identity.CommandBinding, _ *identity.UserID, _ *identity.CommandID, _ *[32]byte, _ *string, _ *[32]byte, _ *uint32) {
 			b.OperationID = "identity.magic-link.consume"
 			b.SchemaID = "magic-link-consume"
+		},
+		"unknown MFA operation": func(b *identity.CommandBinding, _ *identity.UserID, _ *identity.CommandID, _ *[32]byte, _ *string, _ *[32]byte, _ *uint32) {
+			b.OperationID = "identity.mfa.unknown"
+			b.SchemaID = "mfa-unknown"
+		},
+		"other factor schema": func(b *identity.CommandBinding, _ *identity.UserID, _ *identity.CommandID, _ *[32]byte, _ *string, _ *[32]byte, _ *uint32) {
+			b.SchemaID = "mfa-otp-verify"
+		},
+		"trusted-device operation with TOTP schema": func(b *identity.CommandBinding, _ *identity.UserID, _ *identity.CommandID, _ *[32]byte, _ *string, _ *[32]byte, _ *uint32) {
+			b.OperationID = "identity.mfa.trusted-device-use"
+			b.SchemaID = "mfa-totp-verify"
 		},
 		"schema": func(b *identity.CommandBinding, _ *identity.UserID, _ *identity.CommandID, _ *[32]byte, _ *string, _ *[32]byte, _ *uint32) {
 			b.SchemaVersion++
@@ -133,6 +152,13 @@ func TestPrepareMFAConsumptionPreservesOriginalChild(t *testing.T) {
 }
 
 func TestPrepareMFAConsumptionRejectsSignedForeignProfiles(t *testing.T) {
+	for _, method := range []string{"totp-verify", "trusted-device-use"} {
+		t.Run(method, func(t *testing.T) { testPrepareMFAConsumptionRejectsSignedForeignProfiles(t, method) })
+	}
+}
+
+func testPrepareMFAConsumptionRejectsSignedForeignProfiles(t *testing.T, method string) {
+	t.Helper()
 	for name, mutate := range map[string]func(*capability.Payload){
 		"foreign tenant":       func(p *capability.Payload) { p.Tenant = "foreign" },
 		"foreign recipient":    func(p *capability.Payload) { p.Subject = "foreign" },
@@ -152,6 +178,7 @@ func TestPrepareMFAConsumptionRejectsSignedForeignProfiles(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			i, config, b, p, scope := mfaConsumptionFixture(t)
+			b.OperationID, b.SchemaID = "identity.mfa."+method, "mfa-"+method
 			mutate(&p)
 			fixtureService := i.service
 			if name == "foreign issuer" {
@@ -189,9 +216,17 @@ func TestPrepareMFAConsumptionRejectsSignedForeignProfiles(t *testing.T) {
 }
 
 func TestPrepareMFAConsumptionVerificationFailuresRemainClosed(t *testing.T) {
+	for _, method := range []string{"totp-verify", "trusted-device-use"} {
+		t.Run(method, func(t *testing.T) { testPrepareMFAConsumptionVerificationFailuresRemainClosed(t, method) })
+	}
+}
+
+func testPrepareMFAConsumptionVerificationFailuresRemainClosed(t *testing.T, method string) {
+	t.Helper()
 	for _, mode := range []string{"expired", "revoked", "unavailable", "panic", "deadline"} {
 		t.Run(mode, func(t *testing.T) {
 			i, config, b, p, scope := mfaConsumptionFixture(t)
+			b.OperationID, b.SchemaID = "identity.mfa."+method, "mfa-"+method
 			proof, _, err := i.service.Issue(context.Background(), p)
 			if err != nil {
 				t.Fatal(err)

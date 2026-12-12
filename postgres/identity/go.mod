@@ -13,7 +13,7 @@ require (
 	github.com/faustbrian/go-identity v0.0.0-20261205082907-133b39edc2dd
 	github.com/faustbrian/go-identity/delivery v0.0.0-20261205082907-133b39edc2dd
 	github.com/faustbrian/go-identity/delivery/postgres v0.0.0-20261205082907-133b39edc2dd
-	github.com/faustbrian/go-identity/postgres v0.0.0-20261205082907-133b39edc2dd
+	github.com/faustbrian/go-identity/postgres v0.0.0-20261212142857-211e2985d355
 	github.com/faustbrian/go-migrations/v3 v3.2.2
 	github.com/faustbrian/go-password/v2 v2.1.0
 	github.com/faustbrian/go-postgres v1.1.1-0.20260912090843-61261695bcc7

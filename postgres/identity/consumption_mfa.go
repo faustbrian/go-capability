@@ -10,12 +10,12 @@ import (
 )
 
 // PrepareMFAConsumption reauthenticates the original single-use MFA child for
-// one closed anonymous factor-completion operation. recipient, continuation,
-// scope, issuer, originalEnvelope and replayKeyVersion are trusted original
+// one closed anonymous factor or trusted-device completion operation. recipient,
+// continuation, scope, issuer, originalEnvelope and replayKeyVersion are trusted original
 // continuation/issuance custody, not request-selected authority. The signed
 // tenant, subject, canonical child ID, resource, closed profile, scope, issuer,
 // audience and original envelope must match. Purpose remains identity.mfa.complete
-// rather than being rewritten to the selected factor operation. Expiry and
+// rather than being rewritten to the selected completion operation. Expiry and
 // replay identity are unchanged, including across replay-key rotation.
 //
 // This bounded read-only seam neither authenticates a factor nor issues a
@@ -42,6 +42,8 @@ func (i *Issuer) PrepareMFAConsumption(ctx context.Context, b identity.CommandBi
 		method = "recovery-use"
 	case "identity.mfa.security-key-assert-verify":
 		method = "security-key-assert-verify"
+	case "identity.mfa.trusted-device-use":
+		method = "trusted-device-use"
 	default:
 		return out, invalid()
 	}
