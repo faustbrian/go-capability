@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Issue the original single-use callback grant only for its selected
+  authenticated OAuth reauthentication start. Bind its original scope,
+  deadline and signed RP context through preparation and persistence.
+
 - Verify and prepare the original callback grant for the exact authenticated
   OAuth reauthentication start. Keep its one-use scope, retained replay key
   and original exclusive expiry. Preparation does not reserve or consume it.
