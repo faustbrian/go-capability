@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Verify and prepare the original callback grant for the exact authenticated
+  OAuth reauthentication start. Keep its one-use scope, retained replay key
+  and original exclusive expiry. Preparation does not reserve or consume it.
+
 - Verify the original MFA continuation child for exact trusted-device use.
   Keep the original purpose, scope, exclusive expiry and replay identity.
 
