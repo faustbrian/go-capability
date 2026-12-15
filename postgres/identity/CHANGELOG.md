@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Prepare one magic-link consume grant for the exact anonymous CAPTCHA
+  request schema. Preserve the selected original through encrypted custody;
+  the native workflow still owns CAPTCHA, eligibility and commitment.
+
 - Issue the original single-use callback grant only for its selected
   authenticated OAuth reauthentication start. Bind its original scope,
   deadline and signed RP context through preparation and persistence.

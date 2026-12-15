@@ -17,8 +17,16 @@ func magicLinkIssuerBinding(b identity.CommandBinding) identity.CommandBinding {
 }
 
 func TestMagicLinkIssuerPreservesAnonymousOriginAndEncryptedCustody(t *testing.T) {
+	for _, schema := range []string{"magic-link-request", "magic-link-request-captcha"} {
+		t.Run(schema, func(t *testing.T) { testMagicLinkIssuerOriginalCustody(t, schema) })
+	}
+}
+
+func testMagicLinkIssuerOriginalCustody(t *testing.T, schema string) {
+	t.Helper()
 	i, config, binding, payload := issuerFixture(t)
 	b := magicLinkIssuerBinding(binding)
+	b.SchemaID = schema
 	payload.Subject, payload.Operation = "existing-user", "identity.magic-link.consume"
 	p, err := i.PrepareMagicLinkRecipient(context.Background(), b, "existing-user", payload)
 	if err != nil {
@@ -39,6 +47,14 @@ func TestMagicLinkIssuerPreservesAnonymousOriginAndEncryptedCustody(t *testing.T
 	restored, err := codec.RestorePreparation(context.Background(), b, 7, plan, wire)
 	if err != nil || restored.state == nil || restored.state.binding != b {
 		t.Fatal("anonymous origin lost", err)
+	}
+	other := b
+	other.SchemaID = "magic-link-request"
+	if other.SchemaID == b.SchemaID {
+		other.SchemaID = "magic-link-request-captcha"
+	}
+	if out, err := codec.RestorePreparation(context.Background(), other, 7, plan, wire); err == nil || out.state != nil {
+		t.Fatal("retained magic-link grant restored under a different origin schema")
 	}
 	grant := restored.state.grants[0]
 	if grant.Payload().Subject != "existing-user" || grant.Payload().Operation != payload.Operation || grant.EnvelopeDigest() != plan.Grants[0].ProofFingerprint {
@@ -89,6 +105,9 @@ func TestMagicLinkIssuerRejectsForeignProfiles(t *testing.T) {
 			b.OperationID = "identity.password.reset-request"
 		},
 		func(b *identity.CommandBinding, _ *identity.UserID, _ *capability.Payload) { b.SchemaVersion++ },
+		func(b *identity.CommandBinding, _ *identity.UserID, _ *capability.Payload) {
+			b.SchemaID = "magic-link-request-unselected"
+		},
 		func(_ *identity.CommandBinding, u *identity.UserID, _ *capability.Payload) { *u = "" },
 		func(_ *identity.CommandBinding, u *identity.UserID, _ *capability.Payload) { *u = "\x00" },
 		func(_ *identity.CommandBinding, _ *identity.UserID, p *capability.Payload) { p.Subject = "foreign" },

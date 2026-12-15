@@ -789,6 +789,11 @@ func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityI
 	}
 	if p.MagicLinkRecipientUserID != "" {
 		op := identity.FeatureOperation{Owner: "identity/magiclink", OperationID: "identity.magic-link.request", SchemaID: "magic-link-request", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordOmitted, SubjectRequirement: identity.FeatureSubjectAnonymousFlow}
+		if b.SchemaID == "magic-link-request-captcha" {
+			// Keep the selected request schema in the preparation and recovery
+			// binding; CAPTCHA admission itself belongs to the native workflow.
+			op.SchemaID = "magic-link-request-captcha"
+		}
 		return string(p.MagicLinkRecipientUserID), p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && issuerText(string(p.MagicLinkRecipientUserID)) && b.UserID == "" && b.AnonymousFlowID != "" && b.ValidateFor(op) == nil
 	}
 	if p.ResetRecipientUserID == "" {
