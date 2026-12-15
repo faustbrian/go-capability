@@ -31,10 +31,14 @@ func (i *Issuer) PrepareSSOBreakGlass(ctx context.Context, binding identity.Comm
 		!ssoBreakGlassInstant(issuedAt) || !ssoBreakGlassInstant(issuedAt.Add(ssoBreakGlassLifetime)) {
 		return PreparedIssuance{}, invalid()
 	}
+	correlation, err := kernel.SSOBreakGlassIssueGrantCorrelation(binding)
+	if err != nil {
+		return PreparedIssuance{}, invalid()
+	}
 	payload := capability.Payload{
 		Version: 1, Issuer: i.issuer, Audiences: []string{ssoBreakGlassAudience},
 		Subject: string(binding.UserID), Tenant: string(binding.TenantID), Resource: binding.RecordID,
-		Operation: string(ssoBreakGlassConsumePurpose), CorrelationID: binding.CorrelationID,
+		Operation: string(ssoBreakGlassConsumePurpose), CorrelationID: correlation,
 		IssuedAt: issuedAt, NotBefore: issuedAt, ExpiresAt: issuedAt.Add(ssoBreakGlassLifetime), MaxUses: 1,
 		Caveats: map[string]string{ssoBreakGlassPolicyCaveat: strconv.FormatUint(policyVersion, 10)},
 	}
@@ -59,6 +63,19 @@ func ssoBreakGlassSubject(b identity.CommandBinding, p kernel.CapabilityIssuance
 		p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
 }
 
+// The native keyed issuer has exactly one consume grant. The kernel's canonical
+// grant correlation distinguishes that profile from ordinary issue commands;
+// only frozen RecoveryWork may use it to query all original issuance identities.
+func (i *Issuer) ssoBreakGlassKeyedAbsenceProfile(b identity.CommandBinding, p kernel.CapabilityIssuancePlan) bool {
+	correlation, err := kernel.SSOBreakGlassIssueGrantCorrelation(b)
+	if err != nil || correlation != string(b.CommandID) || correlation == b.CorrelationID {
+		return false
+	}
+	_, valid := ssoBreakGlassSubject(b, p)
+	return valid && len(p.Grants) == 1 && p.Grants[0].Purpose == ssoBreakGlassConsumePurpose &&
+		i.ValidateCapabilityIssuance(b, p) == nil
+}
+
 func ssoBreakGlassPurposeAllowed(b identity.CommandBinding, purpose capability.Purpose) bool {
 	if purpose == ssoBreakGlassConsumePurpose {
 		return ssoBreakGlassBinding(b)
@@ -73,8 +90,9 @@ func ssoBreakGlassInstant(instant time.Time) bool {
 // Signed payload guards also run when encrypted original custody is restored
 // and when a sealed Work rederives replay metadata, not just during preparation.
 func ssoBreakGlassPayload(b identity.CommandBinding, p capability.Payload) bool {
-	return ssoBreakGlassBinding(b) && ssoBreakGlassPayloadProfile(p) &&
-		p.Subject == string(b.UserID) && p.Tenant == string(b.TenantID) && p.Resource == b.RecordID && p.CorrelationID == b.CorrelationID
+	correlation, err := kernel.SSOBreakGlassIssueGrantCorrelation(b)
+	return err == nil && ssoBreakGlassBinding(b) && ssoBreakGlassPayloadProfile(p) &&
+		p.Subject == string(b.UserID) && p.Tenant == string(b.TenantID) && p.Resource == b.RecordID && p.CorrelationID == correlation
 }
 
 func ssoBreakGlassPayloadProfile(p capability.Payload) bool {

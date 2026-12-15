@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Sign the original command as the grant origin for keyed SSO break-glass
+  issuance. Keep the exact original request binding for retained custody, and
+  resolve an interrupted issuance only when the original grant, replay
+  identity and command origin are all absent.
+
 - Prepare one magic-link consume grant for the exact anonymous CAPTCHA
   request schema. Preserve the selected original through encrypted custody;
   the native workflow still owns CAPTCHA, eligibility and commitment.

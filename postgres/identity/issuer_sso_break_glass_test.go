@@ -2,7 +2,9 @@ package identitycapability
 
 import (
 	"context"
+	"encoding/base64"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,6 +83,184 @@ func TestSSOBreakGlassIssuerOwnsExactSignedScopeAndRestoration(t *testing.T) {
 				t.Fatal("foreign original scope restored break-glass custody")
 			}
 		})
+	}
+}
+
+func TestSSOBreakGlassIssuerKeyedCorrelationPreservesBindingAndCanonicalGrant(t *testing.T) {
+	i, config, b, issuedAt := ssoBreakGlassIssuerFixture(t)
+	digest := [32]byte{1}
+	b.CorrelationID = "sso-issue-keyed-v1_" + base64.RawURLEncoding.EncodeToString(digest[:])
+	prepared, err := i.PrepareSSOBreakGlass(context.Background(), b, 7, issuedAt)
+	if err != nil {
+		t.Fatal("prepare keyed break-glass issuance", err)
+	}
+	plan, err := prepared.Plan()
+	if err != nil || len(plan.Grants) != 1 || prepared.state.binding != b {
+		t.Fatal("keyed preparation changed original binding or plan", err)
+	}
+	grants, err := prepared.Grants()
+	if err != nil || len(grants) != 1 || grants[0].Payload().CorrelationID != string(b.CommandID) {
+		t.Fatal("keyed signed grant did not use canonical command correlation", err)
+	}
+	codec, _ := preparationFixture(t, i, config)
+	wire, err := codec.CheckpointPreparation(context.Background(), prepared, 3, nil)
+	if err != nil {
+		t.Fatal("checkpoint keyed original custody", err)
+	}
+	restored, err := codec.RestorePreparation(context.Background(), b, 3, plan, wire)
+	if err != nil || restored.state == nil || restored.state.binding != b {
+		t.Fatal("restore lost original keyed command binding", err)
+	}
+	restoredGrants, err := restored.Grants()
+	if err != nil || len(restoredGrants) != 1 || !reflect.DeepEqual(restoredGrants[0].Payload(), grants[0].Payload()) {
+		t.Fatal("restored staging projection changed canonical keyed grant", err)
+	}
+	canonicalBinding := b
+	canonicalBinding.CorrelationID = string(b.CommandID)
+	if _, err := codec.RestorePreparation(context.Background(), canonicalBinding, 3, plan, wire); err == nil {
+		t.Fatal("canonical grant correlation replaced original keyed checkpoint binding")
+	}
+
+	candidate := grants[0].Payload()
+	candidate.CorrelationID = b.CorrelationID
+	proof, _, err := i.service.Issue(context.Background(), candidate)
+	if err != nil {
+		t.Fatal("sign noncanonical keyed grant fixture", err)
+	}
+	t.Cleanup(func() {
+		if err := proof.Transfer(context.Background(), func(context.Context, []byte) error { return nil }); err != nil {
+			t.Error("release noncanonical keyed proof custody", err)
+		}
+	})
+	grant, err := i.service.Verify(context.Background(), proof, ssoBreakGlassConsumePurpose, ssoBreakGlassAudience)
+	if err != nil {
+		t.Fatal("authenticate noncanonical keyed grant fixture", err)
+	}
+	if _, err := i.grantSubjectPlan(b, string(b.UserID), grant, i.current); err == nil {
+		t.Fatal("keyed journal correlation accepted as signed staging or restoration scope")
+	}
+}
+
+func TestSSOBreakGlassIssuerRejectsMalformedReservedCorrelation(t *testing.T) {
+	i, _, b, issuedAt := ssoBreakGlassIssuerFixture(t)
+	digest := [32]byte{1}
+	encoded := base64.RawURLEncoding.EncodeToString(digest[:])
+	for name, correlation := range map[string]string{
+		"empty digest":      "sso-issue-keyed-v1_",
+		"short digest":      "sso-issue-keyed-v1_" + encoded[:42],
+		"padded digest":     "sso-issue-keyed-v1_" + encoded + "=",
+		"invalid alphabet":  "sso-issue-keyed-v1_" + strings.Repeat("!", 43),
+		"zero digest":       "sso-issue-keyed-v1_" + strings.Repeat("A", 43),
+		"noncanonical bits": "sso-issue-keyed-v1_" + encoded[:42] + "B",
+	} {
+		t.Run(name, func(t *testing.T) {
+			binding := b
+			binding.CorrelationID = correlation
+			if prepared, err := i.PrepareSSOBreakGlass(context.Background(), binding, 7, issuedAt); err == nil || prepared.state != nil {
+				t.Fatal("malformed reserved correlation prepared a break-glass grant")
+			}
+			payload := capability.Payload{Version: 1, Issuer: i.issuer, Audiences: []string{ssoBreakGlassAudience}, Subject: string(binding.UserID), Tenant: string(binding.TenantID), Resource: binding.RecordID, Operation: string(ssoBreakGlassConsumePurpose), CorrelationID: string(binding.CommandID), IssuedAt: issuedAt, NotBefore: issuedAt, ExpiresAt: issuedAt.Add(ssoBreakGlassLifetime), MaxUses: 1, Caveats: map[string]string{ssoBreakGlassPolicyCaveat: "7"}}
+			if ssoBreakGlassPayload(binding, payload) {
+				t.Fatal("malformed reserved correlation accepted canonical grant during restoration or staging")
+			}
+		})
+	}
+}
+
+// These cases constrain selection of the existing three-way absence proof.
+// Durable non-commit still requires the coordinator's native frozen RecoveryWork.
+func TestSSOBreakGlassIssuerKeyedAbsenceProfile(t *testing.T) {
+	i, _, binding, issuedAt := ssoBreakGlassIssuerFixture(t)
+	digest := [32]byte{1}
+	binding.CorrelationID = "sso-issue-keyed-v1_" + base64.RawURLEncoding.EncodeToString(digest[:])
+	prepared, err := i.PrepareSSOBreakGlass(context.Background(), binding, 7, issuedAt)
+	if err != nil {
+		t.Fatal("prepare original keyed issuance", err)
+	}
+	t.Cleanup(func() {
+		if err := prepared.TransferForDelivery(context.Background(), 0, func(context.Context, []byte) error { return nil }); err != nil {
+			t.Error("release original keyed issuance custody", err)
+		}
+	})
+	original, err := prepared.Plan()
+	if err != nil || !i.ssoBreakGlassKeyedAbsenceProfile(binding, original) {
+		t.Fatal("exact keyed issuance cannot select frozen absence proof", err)
+	}
+	want := original
+	want.Grants = append([]kernel.CapabilityPlan(nil), original.Grants...)
+	expired := original
+	expired.Grants = append([]kernel.CapabilityPlan(nil), original.Grants...)
+	expired.Grants[0].ExpiresAt = time.Unix(1, 0).UTC()
+	if !i.ssoBreakGlassKeyedAbsenceProfile(binding, expired) || expired.Grants[0].ExpiresAt != time.Unix(1, 0).UTC() {
+		t.Fatal("historical expiry renewed or mistaken for issuance outcome")
+	}
+	for name, mutate := range map[string]func(*identity.CommandBinding, *kernel.CapabilityIssuancePlan){
+		"ordinary correlation": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) {
+			b.CorrelationID = "original-break-glass-issuance"
+		},
+		"command correlation": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) {
+			b.CorrelationID = string(b.CommandID)
+		},
+		"malformed keyed": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) {
+			b.CorrelationID = "sso-issue-keyed-v1_invalid"
+		},
+		"sibling operation": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) {
+			b.OperationID = "identity.sso.break-glass.consume"
+		},
+		"sibling schema": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) {
+			b.SchemaID = "identity.sso.break-glass.consume.native-v1"
+		},
+		"schema version":       func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) { b.SchemaVersion++ },
+		"missing recipient":    func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) { b.UserID = "" },
+		"missing organization": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) { b.RecordID = "" },
+		"missing actor":        func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) { b.ActorID = "" },
+		"service actor": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) {
+			b.ActorKind = authorization.SubjectServiceAccount
+		},
+		"anonymous flow": func(b *identity.CommandBinding, _ *kernel.CapabilityIssuancePlan) { b.AnonymousFlowID = "foreign-flow" },
+		"registration": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.RegistrationUserID = binding.UserID
+		},
+		"reset": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.ResetRecipientUserID = binding.UserID
+		},
+		"magic link": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.MagicLinkRecipientUserID = binding.UserID
+		},
+		"MFA": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.MFAContinuationUserID = binding.UserID
+		},
+		"no grant": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) { p.Grants = nil },
+		"second grant": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.Grants = append(p.Grants, p.Grants[0])
+		},
+		"wrong purpose": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.Grants[0].Purpose = "identity.identifier.verify"
+		},
+		"foreign contributor": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) { p.Contributor.Owner = "foreign" },
+		"retired replay key":  func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) { p.Grants[0].ReplayKeyVersion = 99 },
+		"multiple uses":       func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) { p.Grants[0].MaxUses = 2 },
+		"missing fingerprint": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.Grants[0].ProofFingerprint = [32]byte{}
+		},
+		"missing replay": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.Grants[0].ReplayDigest = [32]byte{}
+		},
+		"missing expiry": func(_ *identity.CommandBinding, p *kernel.CapabilityIssuancePlan) {
+			p.Grants[0].ExpiresAt = time.Time{}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, plan := binding, original
+			plan.Grants = append([]kernel.CapabilityPlan(nil), original.Grants...)
+			mutate(&b, &plan)
+			if i.ssoBreakGlassKeyedAbsenceProfile(b, plan) {
+				t.Fatal("foreign or broader issuance selected keyed SSO absence proof")
+			}
+		})
+	}
+	if !reflect.DeepEqual(original, want) || prepared.state.binding != binding {
+		t.Fatal("absence profile changed original frozen plan or keyed binding")
 	}
 }
 
