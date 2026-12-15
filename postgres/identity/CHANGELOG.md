@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Authenticate the unused original session-bearer issuance authorization for
+  its exact self-user issue command, signed capsule digest and original command.
+  Preserve retained replay identity and the exclusive one-minute deadline;
+  preparation does not reserve, consume or issue a session bearer.
+
 - Sign the original command as the grant origin for keyed SSO break-glass
   issuance. Keep the exact original request binding for retained custody, and
   resolve an interrupted issuance only when the original grant, replay
