@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reserve administrative MFA recovery issuance for the explicit native preparation
+  method. Supersede unused predecessors in the existing one-use ledger when the host
+  explicitly selects the forward-only recovery supersession migrations.
+
 - Authenticate the unused original session-bearer issuance authorization for
   its exact self-user issue command, signed capsule digest and original command.
   Preserve retained replay identity and the exclusive one-minute deadline;
