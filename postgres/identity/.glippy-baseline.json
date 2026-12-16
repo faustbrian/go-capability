@@ -16,6 +16,20 @@
       "count": 2
     },
     {
+      "rule_id": "context/no-background",
+      "path": "issuer.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "f7236bf1db7b50c0318bb01edf8e30fd1dd794ce06fb1ada6918c45fe213edd4",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "issuer_preparation.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "c95543762cfc478458b67636d21c00becd33b0830ce2bfa134f842c9eeb2cdc2",
+      "count": 1
+    },
+    {
       "rule_id": "missing-enum-switch-case",
       "path": "issuer_preparation_test.go",
       "message_key": "missing-cases",
