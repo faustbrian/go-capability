@@ -272,7 +272,7 @@
       "purpose": "Optional coordinator-owned capability reservation and recovery without a core dependency cycle.",
       "lifecycle": "experimental",
       "kind": "public library",
-      "releasable": true,
+      "releasable": false,
       "family": "service-edge",
       "family_label": "Service Edge",
       "family_description": "Request-edge policy, identity, access decisions, routing, middleware, and process lifecycle.",
@@ -349,7 +349,7 @@
           "release": "in-progress"
         }
       },
-      "version": "0.1.0",
+      "version": "unreleased",
       "tag_prefix": "postgres/identity/v",
       "owned_dependencies": [
         "github.com/faustbrian/go-audit",
