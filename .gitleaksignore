@@ -1,0 +1,4 @@
+# Reviewed public values formerly allowlisted in the central golib secrets policy.
+# Generated with golib secrets check --print-fingerprints.
+27f2eecf85fa12da713be85363d40d93c1492e46:testdata/v1-hmac.token:jwt:1
+testdata/v1-hmac.token:jwt:1
