@@ -157,13 +157,22 @@ func TestAdminRecoveryMigrationPhasesPreserveConstraintAndIndexContract(t *testi
 
 func TestAdminRecoveryMigrationSourcePreservesCancellationAndBounds(t *testing.T) {
 	source := AdminMFARecoverySupersessionMigrationSource{}
-	if history, err := source.Load(nil); err == nil || history != nil {
-		t.Fatal("nil load context admitted")
-	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if history, err := source.Load(ctx); !errors.Is(err, context.Canceled) || history != nil {
-		t.Fatal("cancelled source returned a partial history", err)
+	for _, test := range []struct {
+		name string
+		ctx  context.Context
+		want error
+	}{
+		{name: "missing context", want: migrations.ErrInvalidSource},
+		{name: "cancelled context", ctx: ctx, want: context.Canceled},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			history, err := source.Load(test.ctx)
+			if !errors.Is(err, test.want) || history != nil {
+				t.Fatal("invalid context returned a history or wrong error", err)
+			}
+		})
 	}
 	files := adminRecoveryMigrationSourceFiles{}
 	for _, limits := range []migrations.SourceDirectoryLimits{

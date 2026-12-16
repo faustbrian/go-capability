@@ -163,12 +163,11 @@ func TestAdminMFARecoveryIssuerRestoresExactAuthenticatedOriginalOnly(t *testing
 		t.Run(reflect.TypeOf(b).Field(n).Name, func(t *testing.T) {
 			changed := b
 			field := reflect.ValueOf(&changed).Elem().Field(n)
-			switch field.Kind() {
-			case reflect.String:
+			if field.Kind() == reflect.String {
 				field.SetString(field.String() + "x")
-			case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+			} else if field.CanUint() {
 				field.SetUint(field.Uint() + 1)
-			default:
+			} else {
 				t.Fatalf("uncovered binding kind %v", field.Kind())
 			}
 			if _, err := codec.RestorePreparation(t.Context(), changed, 3, plan, wire); err == nil {
