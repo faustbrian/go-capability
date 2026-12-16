@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "nil-context",
+      "path": "consumption_privacy_test.go",
+      "message_key": "nil-context",
+      "source_fingerprint": "b8a11ff7c2615b5d0a62d91cd5f563b24a8f0737c4e856ae53604ff4f6555ef0",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-context",
+      "path": "consumption_reset_test.go",
+      "message_key": "nil-context",
+      "source_fingerprint": "44c9d21ea9c481d0e54c5710e2bf1f42257ba6ef36a94be89c699bdb405d3095",
+      "count": 2
+    },
+    {
+      "rule_id": "missing-enum-switch-case",
+      "path": "issuer_preparation_test.go",
+      "message_key": "missing-cases",
+      "source_fingerprint": "e0b2fab4f6662125ced53bc98e3273ea217fca46e5da919596061f26cfacf908",
+      "count": 1
+    }
+  ]
+}
