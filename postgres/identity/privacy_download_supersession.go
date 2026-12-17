@@ -26,10 +26,11 @@ const privacyDownloadPurpose capability.Purpose = "identity.privacy-export.downl
 // Original signing selection is explicit; a fixed ID is not a generic caller
 // option. Existing MFA, transfer and recovery entry points retain their profile.
 type originalIssuanceSelection struct {
-	fixedChallengeID bool
-	breakGlass       bool
-	sessionTransfer  bool
-	privacyDownload  bool
+	fixedChallengeID      bool
+	breakGlass            bool
+	sessionTransfer       bool
+	privacyDownload       bool
+	adminMFARecoveryIssue bool
 }
 
 // PreparePrivacyExportDownload signs exactly one original self-user download

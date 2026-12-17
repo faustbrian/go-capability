@@ -153,6 +153,9 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 	fixedChallengeID, breakGlass, sessionTransfer := selection.fixedChallengeID, selection.breakGlass, selection.sessionTransfer
 	registration, resetRecipient, magicLinkRecipient, mfaSubject := plan.RegistrationUserID, plan.ResetRecipientUserID, plan.MagicLinkRecipientUserID, plan.MFAContinuationUserID
 	subject, valid := issuerPlanSubject(b, plan)
+	if selection.adminMFARecoveryIssue != adminMFARecoveryIssueSelected(b) || selection.adminMFARecoveryIssue && (!adminMFARecoveryIssueBinding(b) || len(inputs) != 1 || plan.RegistrationUserID != "" || plan.ResetRecipientUserID != "" || plan.MagicLinkRecipientUserID != "" || plan.MFAContinuationUserID != "") {
+		return out, invalid()
+	}
 	if i == nil || i.service == nil || ctx == nil || !valid || len(inputs) == 0 || len(inputs) > 16 || (resetRecipient != "" || magicLinkRecipient != "" || mfaSubject != "" || oauthRPIssuanceOperation(b) || ssoIssuanceOperation(b) || oneTapIssuanceOperation(b) || oauthProxyStartIssuanceOperation(b) || oauthReauthenticationIssuanceSelected(b)) && len(inputs) != 1 || fixedChallengeID != (mfaSubject != "") {
 		return out, invalid()
 	}
@@ -184,6 +187,9 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 		}
 	}()
 	for _, v := range inputs {
+		if !adminMFARecoveryIssuePayloadAllowed(b, v) {
+			return out, invalid()
+		}
 		if !oauthReauthenticationIssuancePayloadAllowed(b, v) || oauthReauthenticationIssuanceSelected(b) && v.Issuer != i.issuer {
 			return out, invalid()
 		}
@@ -380,6 +386,9 @@ func (i *Issuer) Stage(ctx context.Context, w identitypostgres.Work, p PreparedI
 // Exact cryptographic provenance is rederived from Grants in the sealed phase.
 func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) error {
 	_, valid := issuerPlanSubject(b, p)
+	if !adminMFARecoveryIssuePlanAllowed(b, p) {
+		return invalid()
+	}
 	if i == nil || i.service == nil || !valid || p.Contributor != i.Descriptor() || len(p.Grants) == 0 || len(p.Grants) > 16 || (p.ResetRecipientUserID != "" || p.MagicLinkRecipientUserID != "" || p.MFAContinuationUserID != "" || oauthRPIssuanceOperation(b) || ssoIssuanceOperation(b) || oneTapIssuanceOperation(b) || oauthProxyStartIssuanceOperation(b) || oauthReauthenticationIssuanceSelected(b)) && len(p.Grants) != 1 {
 		return invalid()
 	}
@@ -444,6 +453,9 @@ func (i *Issuer) grantPlan(b identity.CommandBinding, subject identity.UserID, g
 
 func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
 	v := g.Payload()
+	if !adminMFARecoveryIssuePayloadAllowed(b, v) {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
 	if !oauthReauthenticationOriginalPayloadAllowed(b, v) {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
@@ -630,6 +642,11 @@ func (i *Issuer) PersistCapabilityIssuance(ctx context.Context, w identitypostgr
 				return err
 			}
 		}
+		if cp.Purpose == adminRecoverySupersessionPurpose {
+			if err := persistAdminRecoverySupersession(ctx, b, cp, g, w.Exec); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -748,6 +765,9 @@ func issuerSubject(b identity.CommandBinding, registration identity.UserID) (str
 // Reset selection is not a general anonymous subject override. Keep signup's
 // historical rules intact and bind the independent existing-recipient profile.
 func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) (string, bool) {
+	if adminMFARecoveryIssueSelected(b) {
+		return string(b.UserID), adminMFARecoveryIssueBinding(b) && p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
+	}
 	if oauthReauthenticationIssuanceSelected(b) {
 		return oauthReauthenticationIssuanceSubject(b, p)
 	}
