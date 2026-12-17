@@ -3,119 +3,179 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'chore/identity-*-ci']
+    branches: [main]
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 3 * * 1'
   workflow_dispatch:
-    inputs:
-      release_dry_run:
-        description: Run the stable release rehearsal
-        required: false
-        default: false
-        type: boolean
-
-      release_module:
-        description: Rehearse exactly one stable module directory
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
-  security-events: write
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    uses: faustbrian/go-library-tools/.github/workflows/library-ci.yml@2e4cbadf9ff46cd170548f9374eeecb19b898749 # v2.13.0
-    with:
-      tooling_sha: 2e4cbadf9ff46cd170548f9374eeecb19b898749
-      source_bootstrap: false
-      source_documentation: check
-      public_dependencies: true
-      release_dry_run: ${{ inputs.release_dry_run || false }}
-      release_module: ${{ inputs.release_module || '' }}
-
-  protocol:
-    name: Protocol guard
-    permissions:
-      contents: read
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      # The postgres/identity tests require a dedicated identity_test
+      # database on a disposable cluster.
+      postgres-identity:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: identity_test
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d identity_test"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      valkey:
+        image: valkey/valkey:9.1.0-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 2s --health-timeout 5s --health-retries 30
     env:
-      GOENV: 'off'
-      GOWORK: 'off'
-      GOTOOLCHAIN: local
-      GOMAXPROCS: '2'
-      GOFLAGS: -p=1
-      GOPROXY: https://proxy.golang.org
-      GOSUMDB: sum.golang.org
-      GOPRIVATE: ''
-      GONOPROXY: ''
-      GONOSUMDB: ''
+      POSTGRES_URL: postgres://test:test@127.0.0.1:5432/test?sslmode=disable
+      IDENTITY_CAPABILITY_TEST_DSN: postgres://test:test@127.0.0.1:5433/identity_test?sslmode=disable
+      VALKEY_ADDR: 127.0.0.1:6379
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: .go-version
-          cache: false
-      - name: Prepare private protocol workspace
+      - run: scripts/check.sh
+      - name: Clean consumer
+        run: scripts/check-clean-consumer.sh
+      - name: Conformance
+        run: scripts/check-conformance.sh
+      - name: Interoperability
+        run: python3 scripts/check-interoperability.py
+      - name: Fuzz smoke
         run: |
-          set -euo pipefail
-          task="$(mktemp -d "${RUNNER_TEMP}/capability-protocol-boundary.XXXXXX")"
-          {
-            echo "PROTOCOL_TASK=${task}"
-            echo "GOCACHE=${task}/cache"
-            echo "GOMODCACHE=${task}/mod"
-            echo "GOTMPDIR=${task}/tmp"
-            echo "TMPDIR=${task}/tmp"
-          } >>"${GITHUB_ENV}"
-          mkdir -p "${task}/cache" "${task}/mod" "${task}/tmp"
-      - name: Verify protocol and interoperability boundaries
+          for target in FuzzParseNeverAcceptsTwoPayloadRepresentations FuzzSignedURLRoundTripIsDeterministic FuzzParseTokenIsBounded; do
+            go test -run='^$' -fuzz="^${target}\$" -fuzztime=10000x -timeout=2m .
+          done
+          cd postgres/identity
+          go test -run='^$' -fuzz='^FuzzMagicLinkSupersessionScope$' -fuzztime=10000x -timeout=2m .
+          go test -run='^$' -fuzz='^FuzzIssuancePreparationRestoration$' -fuzztime=10000x -timeout=2m .
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - name: gitleaks
+        env:
+          GOWORK: 'off'
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
         run: |
-          set -euo pipefail
-          case "${PROTOCOL_TASK}" in
-            "${RUNNER_TEMP}"/capability-protocol-boundary.*) ;;
-            *) echo 'unexpected protocol workspace' >&2; exit 1 ;;
-          esac
-          cleanup() {
-            status=$?
-            if [[ -d "${PROTOCOL_TASK}" ]]; then
-              chmod -R u+w "${PROTOCOL_TASK}" || status=1
-              find "${PROTOCOL_TASK}" -depth -delete || status=1
-            fi
-            test ! -e "${PROTOCOL_TASK}" || status=1
-            exit "${status}"
-          }
-          trap cleanup EXIT
-          ./scripts/check-conformance.sh
-      - name: Remove private protocol workspace
-        if: always()
+          # Scan only the new commits when the base is known and reachable;
+          # otherwise scan the full history.
+          range=()
+          if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range=(--log-opts="$BASE..HEAD")
+          fi
+          go tool -modfile=tools/go.mod gitleaks git --config=.gitleaks.toml --redact --no-banner "${range[@]}" .
+
+  api:
+    # A pull request whose title marks a breaking change (for example
+    # "feat!: ...") skips the comparison, for a planned major version. The
+    # title is read when CI runs, so set it before pushing; editing it later
+    # takes effect on the next push.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - env:
+          API_BASE: ${{ github.event.pull_request.base.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
-          set -euo pipefail
-          if [[ -z "${PROTOCOL_TASK:-}" ]]; then
+          if [[ "$TITLE" =~ ^[a-z]+(\([^\)]*\))?!: ]]; then
+            echo "breaking change declared in the title; skipping the API comparison"
             exit 0
           fi
-          case "${PROTOCOL_TASK}" in
-            "${RUNNER_TEMP}"/capability-protocol-boundary.*) ;;
-            *) echo 'unexpected protocol workspace' >&2; exit 1 ;;
-          esac
-          if [[ -d "${PROTOCOL_TASK}" ]]; then
-            chmod -R u+w "${PROTOCOL_TASK}"
-            find "${PROTOCOL_TASK}" -depth -delete
-          fi
-          test ! -e "${PROTOCOL_TASK}"
+          scripts/check.sh api
 
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: low
+          license-check: true
+          vulnerability-check: true
+
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+      - uses: github/codeql-action/init@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4
+        with:
+          languages: go
+          build-mode: manual
+          queries: security-extended,security-and-quality
+      - run: scripts/check.sh build
+      - uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4
+
+  # The branch ruleset requires this one check, so jobs can change without
+  # touching the ruleset. Skipped jobs (api and dependency-review outside pull
+  # requests) count as passing.
   required:
     name: Required
     if: always()
-    needs: [ci, protocol]
+    needs: [check, secrets, api, dependency-review, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require shared workflow
-        env:
-          CI_RESULT: ${{ needs.ci.result }}
-          PROTOCOL_RESULT: ${{ needs.protocol.result }}
-        run: test "${CI_RESULT}" = success && test "${PROTOCOL_RESULT}" = success
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [[ "$result" != success && "$result" != skipped ]]; then
+              echo "a required job finished as $result" >&2
+              exit 1
+            fi
+          done

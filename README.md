@@ -55,10 +55,10 @@ for process-local replay and revocation state. The `v2/caphttp` and `v2/memory`
 facades remain alongside the canonical adapters; existing published v1 paths
 remain subject to their documented compatibility interval.
 
-Run `make clean-consumer` for an isolated external-module rehearsal of owned
+Run `scripts/check-clean-consumer.sh` for an isolated external-module rehearsal of owned
 v2 source. Its temporary local replacement is not public release resolution
 or published-consumer proof; publication needs a separate no-replacement check.
-`make interoperability` reproduces the HMAC golden token with Python's
+`python3 scripts/check-interoperability.py` reproduces the HMAC golden token with Python's
 independent standard-library implementation.
 
 ## Issue and verify
@@ -186,19 +186,13 @@ deployment, conformance, replay, revocation, security, and adoption guidance.
 Material standards interpretations and local protocol policy are recorded in
 the [specification decision register](docs/specification-decisions.md).
 
-For ecosystem-wide package selection, construction, ownership, and lifecycle
-guidance, see the versioned [Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md)
-and its [Service edge family](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/design-language.md#package-families-and-selection).
-
 ## Development
 
-`make check` and `make ci` use the published tool pinned in `.golib.yaml` for
-bounded verification, retaining PostgreSQL/Valkey fixtures, the `integration`
-tag, the one-use atomic-consumption race and the owned protocol/Python HMAC
-guard. CI requires both its shared workflow and protocol job. Base-free checks
-run fuzz seeds; changed-source CI selects active smoke. `make check-full`
-retains full campaigns. See [contributor verification](CONTRIBUTING.md#verification)
-for isolated tests, installation and explicit release rehearsal.
+`scripts/check.sh` runs the same checks as CI, with the `integration` tag; the
+live PostgreSQL and Valkey tests need `POSTGRES_URL`, `IDENTITY_CAPABILITY_TEST_DSN`
+and `VALKEY_ADDR`, which CI provides. CI also runs the owned protocol and
+Python HMAC guards. See [contributor verification](CONTRIBUTING.md#verification)
+for isolated tests.
 
 ## License
 

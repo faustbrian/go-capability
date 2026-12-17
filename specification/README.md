@@ -17,7 +17,7 @@ The sources have distinct authority:
 
 The package-owned choices that complete those standards are recorded in
 [`docs/specification-decisions.md`](../docs/specification-decisions.md). Run
-`make conformance` to validate this manifest, official cryptographic vectors,
+`scripts/check-conformance.sh` to validate this manifest, official cryptographic vectors,
 the independent Python token, and the selected protocol evidence.
 
 ## Decision conformance matrix

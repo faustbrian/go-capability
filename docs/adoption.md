@@ -47,7 +47,7 @@ signed-url-v1 profiles remain wire v1; the Go module major is not a wire version
 The following issuer, replay/migration and finite-admission changes must be
 adopted with the imports, not hidden behind legacy defaults. Maintained external
 consumers and the historical identity-platform additive-only contract are not
-migrated by this source change. Local `make clean-consumer` uses a disposable
+migrated by this source change. Local `scripts/check-clean-consumer.sh` uses a disposable
 replacement of the owned v2 source; actual release qualification requires a
 fresh public consumer without replacements or workspace assistance.
 

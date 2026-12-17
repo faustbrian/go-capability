@@ -14,9 +14,8 @@ Do not include live capabilities, signing keys, URLs containing
 capabilities, or unredacted service output. Include the affected version,
 profile, deployment topology, and a reproduction using generated test keys.
 
-Severity classification, acknowledgement and remediation targets, embargo
-handling, advisories, and coordinated releases follow the shared
-[ecosystem vulnerability-management policy](https://github.com/faustbrian/go-library-tools/blob/main/docs/ecosystem/security/vulnerability-management.md).
+Maintainers assess severity, coordinate a fix and publish a GitHub security
+advisory for confirmed vulnerabilities.
 
 ## Boundary
 

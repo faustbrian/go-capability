@@ -11,9 +11,9 @@ standards interpretation and package policy to executable evidence. The
 [source manifest](../specification/manifest.tsv) pins the exact standards,
 digests, and roles used by those decisions.
 
-`make conformance` validates the manifest shape, stable decision inventory,
+`scripts/check-conformance.sh` validates the manifest shape, stable decision inventory,
 RFC 4231 HMAC-SHA-256 and RFC 8032 Ed25519 vectors, deterministic token and URL
-behavior, and the independent Python HMAC token. `make interoperability`
+behavior, and the independent Python HMAC token. `python3 scripts/check-interoperability.py`
 reproduces the HMAC token without importing the Go package.
 
 Conformance does not prove application authorization, durable replay ownership,

@@ -11,6 +11,15 @@ the module follows semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- Run CI with this repository's own `scripts/check.sh` and standard tools
+  pinned in `tools/go.mod`: `go vet`, race-enabled tests, glippy, govulncheck,
+  gosec, gitleaks and apidiff, with PostgreSQL and Valkey as service
+  containers. The repository no longer depends on go-library-tools;
+  `.golib.yaml`, `modules.json`, `packages.json`, the Makefiles, the cspell
+  setup, the API baselines and the `.verification` evidence are removed.
+
 ### Security
 
 - Select Go 1.27.4 for verification and runtime builds to include the
