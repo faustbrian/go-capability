@@ -4,7 +4,7 @@
 
 1. Read [`AGENTS.md`](AGENTS.md) and the affected package's docs.
 2. Run the affected package's deterministic tests as described below.
-3. Identify owned dependencies and reverse dependants in `modules.json`.
+3. Inspect direct consumers when changing a public or composition contract.
 4. Preserve unrelated work and generated/corpus provenance.
 
 ## Changes
@@ -53,69 +53,39 @@ changes, using a disposable cache for each bounded session:
 
 Deterministic tests execute fuzz seeds/corpus, not active fuzzing. The direct
 command above omits `integration` tests and does not qualify durable backends.
-Install the verified public v2.4.0 binary archive for your platform from
-[go-library-tools releases](https://github.com/faustbrian/go-library-tools/releases/tag/v2.4.0),
-checking `checksums.txt` against `.golib.yaml` and the archive against that
-checksum set. Add the extracted `golib` binary to `PATH`; do not build Tools
-from source. CI verifies the same published release while checking out the
-pinned reusable workflow source.
+`scripts/check.sh` runs the same checks as CI: `go vet`, `go test -race` with
+the `integration` tag, the glippy lint configured in `.glippy.toml`,
+govulncheck and gosec, for the root and `postgres/identity` modules. Tool
+versions are pinned in `tools/go.mod`, so the Go toolchain is the only
+prerequisite. Run one step with `scripts/check.sh test` (or `vet`, `lint`,
+`vuln`, `gosec`). `API_BASE=<commit> scripts/check.sh api` fails on
+incompatible API changes since that commit; CI runs it against the pull
+request's base. The `integration` tests need disposable PostgreSQL and Valkey
+servers in `POSTGRES_URL`, `IDENTITY_CAPABILITY_TEST_DSN` (an `identity_test`
+database) and `VALKEY_ADDR`; CI provides them as service containers.
+
+CI also runs the owned protocol guards, which need Go and Python 3:
+`scripts/check-clean-consumer.sh`, `scripts/check-conformance.sh` (seven
+native vector, canonicalization, URL-refusal, atomic replay, revocation and
+Python-token tests, plus the seven-source/eleven-decision inventory guards)
+and `python3 scripts/check-interoperability.py`, and a 10000x fuzz smoke for
+each fuzz target. Report unavailable or failing commands.
+
+glippy accepts the existing findings recorded in each module's
+`.glippy-baseline.json`; new findings fail. Fix a finding, or suppress it
+inline with `//glippy:ignore <rule> <reason>`. Regenerate a module's baseline
+after fixing findings, from its directory, with:
 
 ```bash
-make inventory
-make check
-make ci
-make specification-check
-golib mutation --module . --package .
+GOWORK=off go tool -modfile=<repo>/tools/go.mod glippy lint --config=<repo>/.glippy.toml --generate-baseline=.glippy-baseline.json ./...
 ```
 
-Run adjacent Make commands inside one disposable-cache session as shown above;
-the owned protocol target inherits that session's cache rather than creating a
-new build cache between the local check and conformance.
-
-`make check` and `make ci` run the bounded local contract with the declared
-PostgreSQL/Valkey fixtures and `integration` tag; they are not Docker- or
-database-free. Both retain the owned protocol guard: seven native vector,
-canonicalization, URL-refusal, atomic replay, revocation and Python-token tests,
-plus Python standard-library HMAC interoperability and the seven-source/
-eleven-decision inventory guards. CI requires both the shared workflow and
-the five-minute protocol job to succeed. The targeted root race runs once
-with a two-minute timeout and proves exactly one of 32 contenders consumes
-a one-use grant. CI also validates repository/cohesion structure; specification
-checking is offline unless explicitly requested online. Base-free checks run
-seeds/corpus; changed-source CI selects causal active fuzz smoke. Optional
-mutation is limited to one package, one worker and a twenty-minute deadline.
-
-Select full qualification and release rehearsal explicitly:
-
-```bash
-make check-full
-make conformance
-make interoperability
-make specification-check-online
-golib api check
-golib release dry-run --module .
-```
-
-The native conformance/interoperability Make targets require Go and Python 3;
-wrap direct `make conformance` runs in the same disposable-cache session shown
-above. Full checks retain all three declared fuzz targets at 10000x/2m each,
-clean-consumer, conformance/interoperability, benchmarks and original module
-gates. Online specification verification fetches pinned authority/errata
-sources. Release rehearsal can run locally. Report unavailable or failing
-commands; bounded checks alone do not establish release qualification.
+Secret scanning runs gitleaks with `.gitleaks.toml`. Reviewed false positives
+go in `.gitleaksignore` as exact finding fingerprints.
 
 ## Adding A Module
 
 Follow [repository structure policy](AGENTS.md#repository-structure). New modules
-require an explicit purpose, ownership boundary, dependency review, package
-catalog entry, full quality gates, documentation, changelog, license, security
-policy, compatibility plan, and release dry-run.
-
-## Source Documentation
-
-Install the checksum-pinned public verifier declared in `.golib.yaml`.
-`make source-docs-check` validates objective Go comment, marker, link and
-generated-producer structure; `make check`, `make check-full` and `make ci`
-require it before their existing checks. Shared CI runs the same strict
-contract and includes its result in Required. This is structural enforcement,
-not a substitute for source-truth review or behavioral verification.
+require an explicit purpose, ownership boundary, dependency review, full
+quality gates, documentation, changelog, license, security policy and
+compatibility plan.
