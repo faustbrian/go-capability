@@ -66,9 +66,9 @@ func NewReference(id string, purpose Purpose, digest [32]byte, expiry time.Time)
 }
 
 // Proof owns canonical token bytes through shared private lifetime state.
-// Copies alias that state; zero and transferred values are invalid. Transfer
+// Copies alias that state; zero, destroyed and transferred values are invalid. Transfer
 // clears owned/borrowed allocation capacity, not malicious caller copies or
-// arbitrary runtime memory. Concurrent Transfer/Verify is safe.
+// arbitrary runtime memory. Concurrent Destroy/Transfer/Verify is safe.
 type Proof struct{ state *proofState }
 
 // proofState.mu is the sole synchronization owner of token custody. No caller
@@ -94,6 +94,21 @@ func ParseProof(token string, limits Limits) (Proof, error) {
 		return Proof{}, err
 	}
 	return Proof{state: &proofState{token: []byte(token)}}, nil
+}
+
+// Destroy erases owned allocation capacity and invalidates every alias without
+// transport, verification or authority consumption. It is idempotent; zero or
+// transferred proofs are no-ops. It does not cancel an admitted Transfer or
+// clear that callback's borrowed allocation: Transfer retains its own deferred
+// erasure. Independently acquired verification snapshots may still finish.
+func (proof Proof) Destroy() {
+	if proof.state == nil {
+		return
+	}
+	proof.state.mu.Lock()
+	defer proof.state.mu.Unlock()
+	clear(proof.state.token[:cap(proof.state.token)])
+	proof.state.token = nil
 }
 
 // ValidateBounds checks inclusive canonical token byte bounds without copying,

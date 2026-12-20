@@ -13,6 +13,10 @@ the module follows semantic versioning.
 
 ### Added
 
+- Add idempotent `Proof.Destroy` for local secret erasure after canceled
+  consumers, invalidating aliases without transport or authority consumption.
+  An already-admitted transfer retains its callback and deferred erasure.
+
 - Inspect authenticated expired capability metadata through an explicit,
   non-authorizing API. Ordinary verification retains its fail-closed behavior
   and never returns a grant for expired material.

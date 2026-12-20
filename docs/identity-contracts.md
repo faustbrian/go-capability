@@ -49,10 +49,20 @@ Zero values and failed parsing have no secret state. Proof copies share one
 private lifetime; no implicit fmt, structured logging, JSON or text operation
 discloses the bytes. Fmt and structured log hooks emit only redacted labels.
 
+Use `defer proof.Destroy()` for local cleanup, including after a canceled
+consumer. It erases the entire still-owned allocation capacity under the
+existing custody mutex and invalidates every alias. It needs no context,
+transport or authority use, and zero, transferred or already-destroyed values
+are no-ops. Destroy racing with Transfer either erases the owned bytes first,
+so transfer fails, or leaves an already-admitted callback's borrowed allocation
+untouched for Transfer's existing deferred erasure. Independently acquired
+verification snapshots may finish; later verification fails. This is local
+custody cleanup, not revocation or cancellation of a protected operation.
+
 `Proof.ValidateBounds(minimum, maximum)` admits an inclusive canonical byte
 range without copying or exposing bearer bytes or consuming custody. Both
 bounds must be positive and ordered (`ErrInvalidConfiguration` otherwise).
-Zero, transferred and out-of-range proofs return `ErrInvalidToken`. A consumer
+Zero, destroyed, transferred and out-of-range proofs return `ErrInvalidToken`. A consumer
 may require 32..4096 bytes while configured parser limits retain their 16 KiB
 default. Success is only a synchronized custody/size observation, not signature,
 expiry or use authority; a concurrent transfer may invalidate it immediately.
