@@ -11,6 +11,12 @@ the module follows semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Inspect authenticated expired capability metadata through an explicit,
+  non-authorizing API. Ordinary verification retains its fail-closed behavior
+  and never returns a grant for expired material.
+
 ### Changed
 
 - Run CI with this repository's own `scripts/check.sh` and standard tools
