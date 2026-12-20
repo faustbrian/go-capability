@@ -195,6 +195,12 @@ immutable claim. Tenant, original issuer/current actor, envelope, exact window,
 canonical domain, method, claim/ownership versions and SSO generation must match.
 The original issuance command and the later proof command are distinct.
 
+An empty provider ID and zero provider version retain the exact legacy six-
+caveat domain-only profile. Selecting a complete native provider ID/version
+pair requires exactly eight caveats, adding that exact `provider` and its
+canonical decimal `provider-version`. Partial selections, mismatches and
+missing/additional caveats deny; provider selection grants no routing rights.
+
 This read-only call preserves original proof custody, purpose, expiry and replay
 identity. It does not consume, sign, renew, observe a domain or authorize a proof.
 Selection scalars alone are not authenticated historical provenance. The native

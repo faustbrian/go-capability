@@ -26,6 +26,9 @@ import (
 // recheck current session/claim/selected generation and consume once in the same
 // coordinator Work as the organization proof effect. The original issue command
 // is not the current proof command, and their identifiers must not be conflated.
+// Domain-only selection requires exactly the original six caveats. A selected
+// provider ID/version pair additionally requires the exact provider and canonical
+// provider-version caveats; neither profile accepts missing or extra caveats.
 //
 // Invalid composition returns InvalidInput; foreign or expired proof returns
 // Forbidden; unavailable verification or collaborator panic returns Unavailable.
@@ -81,11 +84,18 @@ func (i *Issuer) ssoDomainConsumptionPayload(p capability.Payload, s kernel.SSOD
 	if s.Intent.Method == "https" {
 		method = "https-well-known"
 	}
+	expectedCaveats := 6
+	if s.Intent.ProviderID != "" {
+		expectedCaveats = 8
+		if p.Caveats["provider"] != s.Intent.ProviderID || p.Caveats["provider-version"] != strconv.FormatUint(s.Intent.ProviderVersion, 10) {
+			return false
+		}
+	}
 	now := i.clock()
 	return p.Issuer == i.issuer && p.Tenant == string(s.TenantID) && p.Subject == string(s.IssuerID) &&
 		p.Resource == s.Intent.ClaimID && p.Operation == "identity.sso.domain-verify" && !p.Bearer && p.MaxUses == 1 &&
 		len(p.Audiences) == 1 && p.Audiences[0] == i.audience && p.IssuedAt.Equal(s.IssuedAt) && p.NotBefore.Equal(s.IssuedAt) && p.ExpiresAt.Equal(s.ExpiresAt) &&
-		!now.IsZero() && !now.Before(p.IssuedAt) && now.Before(p.ExpiresAt) && len(p.Caveats) == 6 &&
+		!now.IsZero() && !now.Before(p.IssuedAt) && now.Before(p.ExpiresAt) && len(p.Caveats) == expectedCaveats &&
 		p.Caveats["organization"] == s.Intent.OrganizationID && p.Caveats["domain"] == s.Intent.Domain &&
 		p.Caveats["claim-version"] == strconv.FormatUint(s.Intent.ClaimVersion, 10) && p.Caveats["method"] == method &&
 		p.Caveats["ownership-version"] == strconv.FormatUint(s.Intent.OwnershipVersion, 10) && p.Caveats["challenge-generation"] == strconv.FormatUint(s.Intent.Generation, 10)

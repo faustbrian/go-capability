@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Accept exact provider-bound SSO domain challenge consumption with the native
+  selected provider ID/version pair. Preserve legacy six-caveat domain-only
+  proofs and reject partial, foreign, missing or additional bindings.
+
 - Authenticate the original deletion confirmation in the same native capability
   owner, retaining its command, purpose, scope, exclusive expiry and replay
   identity before transactional pending-deletion consumption.
