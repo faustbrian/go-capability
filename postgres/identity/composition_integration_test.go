@@ -200,7 +200,9 @@ func TestPublicCoordinatorComposition(t *testing.T) {
 	preparedLinkSource := identitypostgres.AccountLinkPreparationMigrationSource{Base: identitypostgres.CounterPreparationMigrationSource{Base: accountSource, Version: 22}, Version: 23}
 	rpErasureSource := identitypostgres.OAuthRPPreparationErasureMigrationSource{Base: preparedLinkSource, Version: 24}
 	linkErasureSource := identitypostgres.AccountLinkPreparationErasureMigrationSource{Base: rpErasureSource, Version: 25}
-	preparationRunner, err := migrations.NewRunner(identitypostgres.AccountLinkPreparationErasureValidationMigrationSource{Base: linkErasureSource, Version: 26}, backend)
+	linkValidationSource := identitypostgres.AccountLinkPreparationErasureValidationMigrationSource{Base: linkErasureSource, Version: 26}
+	unlinkSource := identitypostgres.AccountUnlinkPreparationMigrationSource{Base: linkValidationSource, Version: 27}
+	preparationRunner, err := migrations.NewRunner(identitypostgres.AccountUnlinkPreparationValidationMigrationSource{Base: unlinkSource, Version: 28}, backend)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,6 +228,7 @@ func TestPublicCoordinatorComposition(t *testing.T) {
 	p := identitycapability.NewParticipant()
 	t.Run("native account-link consumption", func(t *testing.T) { testNativeAccountLinkConsumption(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("native prepared account-link", func(t *testing.T) { testNativePreparedAccountLink(t, ctx, pool, repo, auditing, lifecycle) })
+	t.Run("native prepared account-unlink", func(t *testing.T) { testNativePreparedAccountUnlink(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("native RP initiation", func(t *testing.T) { testNativeRPInitiation(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("MFA continuation issuance", func(t *testing.T) { testMFAIssuance(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("reset recipient issuance", func(t *testing.T) { testResetRecipientIssuance(t, ctx, pool, repo, auditing, lifecycle) })

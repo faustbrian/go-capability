@@ -74,6 +74,41 @@ a commit receipt. This seam does not implement OAuth state reservation before
 exchange or attachment of a grant minted after exchange; those require their
 separate coordinator-owned preparation and capability-issued custody.
 
+`issuer.PrepareAccountUnlinkConsumption(ctx, command, proof, originalReplayVersion)`
+authenticates the original canonical self-user `identity.account.unlink` proof
+before counter enrichment. The root command constructor binds the account,
+session, command, expected authority versions, policy and provider-revocation
+choice. Another signed envelope, a link command or a counter-enriched command
+cannot replace that original. The retained replay-key version, signed expiry and
+envelope fingerprint remain unchanged across rotation.
+
+In the native unlink owner's `RestoreAccountUnlinkPreparation`, decrypt its
+original checkpoint and verify the proof with the configured service first:
+
+```go
+bare, err := identity.NewAccountUnlinkCommand(restoredIntent)
+if err != nil {
+    return err
+}
+consumption, err := issuer.PrepareAccountUnlinkConsumption(
+    ctx, bare, restoredProof, originalReplayVersion,
+)
+if err != nil {
+    return err
+}
+// Match consumption to the original encrypted issuance plan before returning
+// the native counter-enriched command, declaration and original issuance.
+```
+
+The checkpoint, intent and replay version come from authenticated native
+custody, never request-selected metadata. This read-only seam does not reserve,
+consume, transfer, renew, sign or grant unlink permission. The native
+`AccountUnlinkUnitOfWork` attaches the original child; the existing `Participant`
+consumes it atomically with the account tombstone, authority versions, both
+audits and lifecycle. The genuine password, session, remaining-method and
+provider-cleanup owners must still authorize and fence their own effects.
+No additional migration or reference HTTP surface is introduced.
+
 `RetireEmailVerificationGrants` is callable only by the exact original native
 email-removal Apply after the kernel locks/prepares its full directory partition.
 It uses the same Work, not a new transaction or authority. Revoke only unused

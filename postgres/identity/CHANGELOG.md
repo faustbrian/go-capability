@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Authenticate the original one-use account-unlink proof for its canonical
+  self-user command before native counter enrichment. Preserve its signed
+  envelope, expiry and retained replay-key version. Preparation does not grant
+  unlink authority or consume the proof; native protected execution uses the
+  existing participant and requires no new migration.
+
 - Reserve administrative MFA recovery issuance for the explicit native preparation
   method. Supersede unused predecessors in the existing one-use ledger when the host
   explicitly selects the forward-only recovery supersession migrations.
