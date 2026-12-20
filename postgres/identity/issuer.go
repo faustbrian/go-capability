@@ -153,6 +153,9 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 	fixedChallengeID, breakGlass, sessionTransfer := selection.fixedChallengeID, selection.breakGlass, selection.sessionTransfer
 	registration, resetRecipient, magicLinkRecipient, mfaSubject := plan.RegistrationUserID, plan.ResetRecipientUserID, plan.MagicLinkRecipientUserID, plan.MFAContinuationUserID
 	subject, valid := issuerPlanSubject(b, plan)
+	if selection.requiredPasswordChange != (plan.RequiredPasswordChangeUserID != "") || selection.requiredPasswordChange && len(inputs) != 1 {
+		return out, invalid()
+	}
 	if selection.adminMFARecoveryIssue != adminMFARecoveryIssueSelected(b) || selection.adminMFARecoveryIssue && (!adminMFARecoveryIssueBinding(b) || len(inputs) != 1 || plan.RegistrationUserID != "" || plan.ResetRecipientUserID != "" || plan.MagicLinkRecipientUserID != "" || plan.MFAContinuationUserID != "") {
 		return out, invalid()
 	}
@@ -187,6 +190,9 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 		}
 	}()
 	for _, v := range inputs {
+		if v.Caveats["password.profile"] == requiredPasswordChangeProfile && !selection.requiredPasswordChange || selection.requiredPasswordChange && !requiredPasswordChangePayload(b, v) {
+			return out, invalid()
+		}
 		if !adminMFARecoveryIssuePayloadAllowed(b, v) {
 			return out, invalid()
 		}
@@ -217,7 +223,7 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 		if oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
 			return out, invalid()
 		}
-		preserveID := fixedChallengeID || selection.privacyDownload
+		preserveID := fixedChallengeID || selection.privacyDownload || selection.requiredPasswordChange
 		if !preserveID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && v.Operation != "identity.password.reset-complete" || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
 			return out, invalid()
 		}
@@ -386,6 +392,9 @@ func (i *Issuer) Stage(ctx context.Context, w identitypostgres.Work, p PreparedI
 // Exact cryptographic provenance is rederived from Grants in the sealed phase.
 func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) error {
 	_, valid := issuerPlanSubject(b, p)
+	if p.RequiredPasswordChangeUserID != "" && (len(p.Grants) != 1 || p.Grants[0].Purpose != "identity.password.change") {
+		return invalid()
+	}
 	if !adminMFARecoveryIssuePlanAllowed(b, p) {
 		return invalid()
 	}
@@ -561,6 +570,9 @@ func (i *Issuer) PersistCapabilityIssuance(ctx context.Context, w identitypostgr
 		return invalid()
 	}
 	for n, g := range grants {
+		if b.Plan.RequiredPasswordChangeUserID != "" && !requiredPasswordChangePayload(b.Command, g.Payload()) {
+			return invalid()
+		}
 		if oauthReauthenticationIssuanceSelected(b.Command) {
 			if !oauthReauthenticationIssuancePayloadAllowed(b.Command, g.Payload()) {
 				return invalid()
@@ -707,7 +719,7 @@ func (i *Issuer) RecoverParticipant(ctx context.Context, w identitypostgres.Reco
 			return identitypostgres.RecoveryUnknown, err
 		}
 		if !found {
-			if b.Plan.ResetRecipientUserID != "" || b.Plan.MagicLinkRecipientUserID != "" || b.Plan.MFAContinuationUserID != "" || i.anonymousUpgradeAbsenceProfile(b.Command, b.Plan) || i.organizationInvitationAbsenceProfile(b.Command, b.Plan) || i.samlIDPArrivalAbsenceProfile(b.Command, b.Plan) || i.samlLogoutRelayAbsenceProfile(b.Command, b.Plan) || i.ssoBreakGlassKeyedAbsenceProfile(b.Command, b.Plan) {
+			if b.Plan.ResetRecipientUserID != "" || b.Plan.MagicLinkRecipientUserID != "" || b.Plan.MFAContinuationUserID != "" || b.Plan.RequiredPasswordChangeUserID != "" || i.anonymousUpgradeAbsenceProfile(b.Command, b.Plan) || i.organizationInvitationAbsenceProfile(b.Command, b.Plan) || i.samlIDPArrivalAbsenceProfile(b.Command, b.Plan) || i.samlLogoutRelayAbsenceProfile(b.Command, b.Plan) || i.ssoBreakGlassKeyedAbsenceProfile(b.Command, b.Plan) {
 				return i.recoverAbsentRecipientIssuance(ctx, w, b.Command, cp)
 			}
 			return identitypostgres.RecoveryUnknown, nil
@@ -778,6 +790,9 @@ func issuerSubject(b identity.CommandBinding, registration identity.UserID) (str
 // Reset selection is not a general anonymous subject override. Keep signup's
 // historical rules intact and bind the independent existing-recipient profile.
 func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) (string, bool) {
+	if p.RequiredPasswordChangeUserID != "" {
+		return string(p.RequiredPasswordChangeUserID), requiredPasswordChangeIssuerBinding(b) && issuerText(string(p.RequiredPasswordChangeUserID)) && p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
+	}
 	if adminMFARecoveryIssueSelected(b) {
 		return string(b.UserID), adminMFARecoveryIssueBinding(b) && p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
 	}

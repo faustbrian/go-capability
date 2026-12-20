@@ -291,7 +291,7 @@ func (c *IssuancePreparationCodec) verify(ctx context.Context, token []byte, b i
 		return capability.Grant{}, invalid()
 	}
 	subject, valid := issuerPlanSubject(b, plan)
-	if !valid {
+	if !valid || plan.RequiredPasswordChangeUserID != "" && !requiredPasswordChangePayload(b, grant.Payload()) {
 		return capability.Grant{}, invalid()
 	}
 	metadata, err := c.issuer.grantSubjectPlan(b, subject, grant, plan.Grants[index].ReplayKeyVersion)
@@ -372,6 +372,12 @@ func (c *IssuancePreparationCodec) preparationContext(b identity.CommandBinding,
 				return secretenvelope.Context{}, invalid()
 			}
 			encoded = binary.BigEndian.AppendUint32(encoded, uint32(size))
+			encoded = append(encoded, field...)
+		}
+	}
+	if plan.RequiredPasswordChangeUserID != "" {
+		for _, field := range []string{"password-required-change-v1", string(plan.RequiredPasswordChangeUserID)} {
+			encoded = binary.BigEndian.AppendUint32(encoded, uint32(len(field)))
 			encoded = append(encoded, field...)
 		}
 	}

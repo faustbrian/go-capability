@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Prepare the native password owner's original short, non-bearer required-change
+  child and exact consumption through existing durable issuance, encrypted
+  preparation and one-use owners. Preserve all original scope and retry custody;
+  no ordinary session, reset/MFA relabel or new capability engine is introduced.
+
 - Accept exact provider-bound SSO domain challenge consumption with the native
   selected provider ID/version pair. Preserve legacy six-caveat domain-only
   proofs and reject partial, foreign, missing or additional bindings.

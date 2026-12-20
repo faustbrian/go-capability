@@ -68,6 +68,8 @@ github.com/faustbrian/go-identity v0.0.0-20261220064808-c5ac6a0508d3 h1:EiiiVitu
 github.com/faustbrian/go-identity v0.0.0-20261220064808-c5ac6a0508d3/go.mod h1:rQVYCYlE7Yqc2aXGqHaOyVUsKECbBZOZVNJqEM4AmH4=
 github.com/faustbrian/go-identity v0.0.0-20261220070641-d5178363bd45 h1:5AoC816xMIG9X0WrXZARk08+yLrKxfB/9cDRpNg5SVs=
 github.com/faustbrian/go-identity v0.0.0-20261220070641-d5178363bd45/go.mod h1:rQVYCYlE7Yqc2aXGqHaOyVUsKECbBZOZVNJqEM4AmH4=
+github.com/faustbrian/go-identity v0.0.0-20261220133515-350b06cacdc1 h1:AHqbFPx1Ay10UWzEYQweJpHpt6Ox/pzQZJL86Ilios0=
+github.com/faustbrian/go-identity v0.0.0-20261220133515-350b06cacdc1/go.mod h1:rQVYCYlE7Yqc2aXGqHaOyVUsKECbBZOZVNJqEM4AmH4=
 github.com/faustbrian/go-identity/delivery v0.0.0-20261214020623-6dd2a7cfe758 h1:s76yWOGoCR/VZwHxvuYDFkXyFTS3sWLvlt9OKMLzka8=
 github.com/faustbrian/go-identity/delivery v0.0.0-20261214020623-6dd2a7cfe758/go.mod h1:gbHmgfef5iSUtki7ZEa7HnqngXCugftiOgDlPQGwYx0=
 github.com/faustbrian/go-identity/delivery/postgres v0.0.0-20261214020623-6dd2a7cfe758 h1:tAlB9463pc3AyaGS1K4jrU2zhMiL2NZbYjRKOn1IIrg=
@@ -80,6 +82,8 @@ github.com/faustbrian/go-identity/postgres v0.0.0-20261220065114-c38decfa0cf4 h1
 github.com/faustbrian/go-identity/postgres v0.0.0-20261220065114-c38decfa0cf4/go.mod h1:rjSSrgqSGTKxmtuEO35DuLoMM/1p28GC8qH+3XNATNU=
 github.com/faustbrian/go-identity/postgres v0.0.0-20261220074700-10cff8c7ecb7 h1:X5J9kUdkGNTdnHgYkMJ9ewoP5aS4VeJBnJ07qbJ15vs=
 github.com/faustbrian/go-identity/postgres v0.0.0-20261220074700-10cff8c7ecb7/go.mod h1:lDp1I5hFhg9prNoZdH8JDq5dRnojcPubKMQNXiBR0Bs=
+github.com/faustbrian/go-identity/postgres v0.0.0-20261220134439-d64539cc8f67 h1:aEPHOQTMi8FO4EjXRHzB/LNvpGoYOEC2WiDvsh+6ti8=
+github.com/faustbrian/go-identity/postgres v0.0.0-20261220134439-d64539cc8f67/go.mod h1:c412M2PKKTSYfxOtnRuQASmVDYgKANRs7sz/H4k5ZpY=
 github.com/faustbrian/go-jsonrpc v1.1.1 h1:vxUzoj5o2CvlXtQDRKbyb8aP9FXvE+j937jEWMARORc=
 github.com/faustbrian/go-jsonrpc v1.1.1/go.mod h1:thOSBE3KGGNbPHY/OcreIcDPwusQ273v61n6TlmJdxE=
 github.com/faustbrian/go-migrations/v2 v2.0.0 h1:ipOKc3CA0p8vL5GPVh6xISQUfLiPCBfD6nT8stuWfUo=
