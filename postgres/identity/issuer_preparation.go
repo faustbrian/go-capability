@@ -377,7 +377,11 @@ func (c *IssuancePreparationCodec) preparationContext(b identity.CommandBinding,
 	}
 	if plan.RequiredPasswordChangeUserID != "" {
 		for _, field := range []string{"password-required-change-v1", string(plan.RequiredPasswordChangeUserID)} {
-			encoded = binary.BigEndian.AppendUint32(encoded, uint32(len(field)))
+			size := len(field)
+			if size < 0 || size > 256 {
+				return secretenvelope.Context{}, invalid()
+			}
+			encoded = binary.BigEndian.AppendUint32(encoded, uint32(size))
 			encoded = append(encoded, field...)
 		}
 	}
