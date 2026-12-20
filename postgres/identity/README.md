@@ -185,6 +185,24 @@ authority, policy and limits and consume atomically with membership/audit effect
 through the sole identity coordinator. The existing native coordinator must
 support that closed invitation profile before this preparation can be executed.
 
+`PrepareSSODomainChallengeConsumption(ctx, binding, proof, replayKeyVersion,
+selected)` authenticates the original `identity.sso.domain-verify` grant only for
+`identity.organization.domain.evidence.apply` (`organization-domain-evidence`,
+v1). Supply the native owner's retained `kernel.SSODomainChallengeIssuanceSelection`
+and original replay-key version, not client-selected expected values. The proof
+command's record is the organization; the signed resource stays the original
+immutable claim. Tenant, original issuer/current actor, envelope, exact window,
+canonical domain, method, claim/ownership versions and SSO generation must match.
+The original issuance command and the later proof command are distinct.
+
+This read-only call preserves original proof custody, purpose, expiry and replay
+identity. It does not consume, sign, renew, observe a domain or authorize a proof.
+Selection scalars alone are not authenticated historical provenance. The native
+Kernel/SSO owner must authenticate retained issuance, and the sole Organization
+Work must fence current authority and the selected generation, then consume once
+atomically with the organization proof effect. Ordinary generic consumption and
+the existing invitation profile remain unchanged.
+
 Original `identity.organization.invitation-send` / `organization-invitation-send`
 v1 recovery additionally permits the existing fenced absence proof for exactly
 one accept-purpose grant. The sealed coordinator supplies the original command,

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Authenticate the original selected-generation SSO domain challenge for the
+  exact organization proof command. Preserve its immutable claim, signed scope,
+  deadline and replay identity without consuming or renewing it during preparation.
+
 - Reserve administrative MFA recovery issuance for the explicit native preparation
   method. Supersede unused predecessors in the existing one-use ledger when the host
   explicitly selects the forward-only recovery supersession migrations.
