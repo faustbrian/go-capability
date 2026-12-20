@@ -452,38 +452,44 @@ func (i *Issuer) grantPlan(b identity.CommandBinding, subject identity.UserID, g
 }
 
 func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
-	v := g.Payload()
-	if !adminMFARecoveryIssuePayloadAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !oauthReauthenticationOriginalPayloadAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !privacyDownloadGrantAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !sessionTransferGrantAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if oauthProxyStartIssuanceOperation(b) && !oauthProxyStartIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !oneTapIssuancePurposeAllowed(b, capability.Purpose(v.Operation)) || oneTapIssuanceOperation(b) && !oneTapIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !ssoSAMLLogoutRelayPurposeAllowed(b, capability.Purpose(v.Operation)) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if ssoIssuanceOperation(b) && !ssoIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if v.Subject != subject || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
+	if err := i.validateGrantSubjectPayload(b, subject, g.Payload()); err != nil {
+		return identitypostgres.CapabilityPlan{}, err
 	}
 	return i.grantReplayPlan(g, version)
+}
+
+func (i *Issuer) validateGrantSubjectPayload(b identity.CommandBinding, subject string, v capability.Payload) error {
+	if !adminMFARecoveryIssuePayloadAllowed(b, v) {
+		return invalid()
+	}
+	if !oauthReauthenticationOriginalPayloadAllowed(b, v) {
+		return invalid()
+	}
+	if !privacyDownloadGrantAllowed(b, v) {
+		return invalid()
+	}
+	if !sessionTransferGrantAllowed(b, v) {
+		return invalid()
+	}
+	if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
+		return invalid()
+	}
+	if oauthProxyStartIssuanceOperation(b) && !oauthProxyStartIssuancePayload(b, v) {
+		return invalid()
+	}
+	if !oneTapIssuancePurposeAllowed(b, capability.Purpose(v.Operation)) || oneTapIssuanceOperation(b) && !oneTapIssuancePayload(b, v) {
+		return invalid()
+	}
+	if !ssoSAMLLogoutRelayPurposeAllowed(b, capability.Purpose(v.Operation)) {
+		return invalid()
+	}
+	if ssoIssuanceOperation(b) && !ssoIssuancePayload(b, v) {
+		return invalid()
+	}
+	if v.Subject != subject || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
+		return invalid()
+	}
+	return nil
 }
 
 // grantReplayPlan derives metadata from authenticated original envelope custody.
@@ -494,8 +500,15 @@ func (i *Issuer) grantReplayPlan(g capability.Grant, version uint32) (identitypo
 	if i == nil {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
-	v := g.Payload()
-	digest := g.EnvelopeDigest()
+	return i.authenticatedReplayPlan(g.Payload(), g.EnvelopeDigest(), version)
+}
+
+// Both live grants and authenticated historical expiry use the same original
+// derivation. This private helper grants no authority and returns no credential.
+func (i *Issuer) authenticatedReplayPlan(v capability.Payload, digest [32]byte, version uint32) (identitypostgres.CapabilityPlan, error) {
+	if i == nil {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
 	key := i.keys[version]
 	if key == ([32]byte{}) || digest == ([32]byte{}) {
 		return identitypostgres.CapabilityPlan{}, invalid()

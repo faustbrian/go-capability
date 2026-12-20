@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Authenticate the original deletion confirmation in the same native capability
+  owner, retaining its command, purpose, scope, exclusive expiry and replay
+  identity before transactional pending-deletion consumption.
+
+- Read exact expired MagicLink issuance as opaque historical metadata without
+  returning a usable grant, renewing expiry or consuming a use.
+
 - Authenticate the original selected-generation SSO domain challenge for the
   exact organization proof command. Preserve its immutable claim, signed scope,
   deadline and replay identity without consuming or renewing it during preparation.
