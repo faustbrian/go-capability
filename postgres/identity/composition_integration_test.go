@@ -232,6 +232,7 @@ func TestPublicCoordinatorComposition(t *testing.T) {
 	t.Run("magic-link recipient issuance", func(t *testing.T) { testMagicLinkRecipientIssuance(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("registration issuance", func(t *testing.T) { testRegistrationIssuance(t, ctx, pool, repo, auditing, lifecycle, dsn, name) })
 	t.Run("original issuance", func(t *testing.T) { testOriginalIssuance(t, ctx, pool, repo, auditing, lifecycle) })
+	t.Run("One Tap origin grant retirement", func(t *testing.T) { testOneTapOriginGrantRetirement(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("original issuance earlier not before", func(t *testing.T) { testOriginalIssuance(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("original issuance long signing key", func(t *testing.T) { testOriginalIssuance(t, ctx, pool, repo, auditing, lifecycle) })
 	t.Run("original issuance encrypted delivery", func(t *testing.T) {

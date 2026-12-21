@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Retire and confirm exact original One Tap callback grants inside the registered
+  native retirement Work, using the existing one-use row owner without proof
+  renewal, new storage or terminal cascade acknowledgement.
+
 - Add a separate opt-in concurrent index for retained email-code password-reset
   origins. Existing capability/reset ledgers and one-use behavior are unchanged.
 
