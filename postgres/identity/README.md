@@ -406,6 +406,24 @@ OTP and risk atomically with canonical password replacement and required
 session effects.
 These adapter seams do not establish complete phone recovery acceptance.
 
+`issuer.PrepareOTPPasswordResetConsumption(ctx, originalJointResetCommand,
+originalReplayVersion)` authenticates the hidden capability retained by the exact
+root `OTPPasswordResetOperation()` input or generated command. Password or typed
+verifier, original proof, submitted email code and browser cookie remain together
+unchanged. The signed password resource, tenant, user, audience and one-use bound
+must match; ordinary link/phone reset and metadata-only commands are rejected.
+Configured signature, exclusive expiry and revocation policy still apply. The
+original retained replay key and envelope identity survive retries and rotation;
+preparation never signs, transfers, reserves, consumes or opens a transaction.
+
+This returns only the existing `CapabilityPlan`. The native owners must prove
+durable original issuance, complete recovery scope, code/browser possession and
+current account/credential/factor authority. The sole coordinator and existing
+capability participant must consume capability and OTP with password replacement
+and required session effects in the same Work. This adapter does not enable the
+Kernel's closed selected preparation or execution; real-PostgreSQL workflow
+acceptance remains a separate native composition requirement.
+
 `issuer.PreparePasswordResetConsumption(ctx, originalResetCommand,
 originalReplayVersion)` derives a one-use consumption plan directly from the
 paired opaque proof retained by `identity.NewFeaturePasswordResetInputCommand`

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Authenticate the original hidden capability from sealed email-code reset
+  input/generated custody through the existing consumption owner. Preserve
+  original replay identity, expiry and joint code/browser custody without
+  enabling native execution, reserving a use or replacing ordinary reset.
+
 - Prepare the original hidden email-code password-reset grant for the exact
   selected anonymous OTP request through the existing recipient, encrypted
   custody and recovery owners. Keep ordinary reset separate; native eligibility,
