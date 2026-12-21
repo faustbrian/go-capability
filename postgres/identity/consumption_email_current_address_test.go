@@ -219,6 +219,7 @@ func TestPrepareCurrentAddressChangeConsumptionRejectsForeignCustody(t *testing.
 	if out, err := absent.PrepareCurrentAddressChangeConsumption(t.Context(), f.binding, f.proof, f.expected.ProofFingerprint, 2, f.scope); err == nil || out != (kernel.CapabilityPlan{}) {
 		t.Fatal("missing issuer admitted", err)
 	}
+	//glippy:ignore nil-context -- deliberately test rejection of a nil caller context
 	if out, err := f.issuer.PrepareCurrentAddressChangeConsumption(nil, f.binding, f.proof, f.expected.ProofFingerprint, 2, f.scope); err == nil || out != (kernel.CapabilityPlan{}) {
 		t.Fatal("missing bounded context admitted", err)
 	}
