@@ -1,5 +1,9 @@
 # Identity capability PostgreSQL participant
 
+See [original current-address change proof](email-current-address-consumption.md)
+for the selected email-change bridge. It prepares the existing one-use plan;
+native email continuation and atomic mutation remain separate requirements.
+
 `issuer.PreparePrivacyExportDownload(ctx, binding, payload)` prepares one
 subject-bound, one-use `identity.privacy-export.download` grant only for the
 exact self-user `identity.privacy-export.download-capability-issue` /

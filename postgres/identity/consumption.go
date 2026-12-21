@@ -52,10 +52,16 @@ func (i *Issuer) PreparePrivacyExportConsumption(ctx context.Context, command id
 	return i.prepareConsumption(ctx, spec.Binding, spec.Proof.EnvelopeDigest(), proof, replayKeyVersion)
 }
 
-// Both workflows use the same issuer-owned verification and retained replay
+// Selected workflows use the same issuer-owned verification and retained replay
 // derivation. A workflow-specific constructor binds its full signed intent;
 // this phase may only authenticate that original envelope, never replace it.
-func (i *Issuer) prepareConsumption(ctx context.Context, binding identity.CommandBinding, envelope [32]byte, proof capability.Proof, replayKeyVersion uint32) (out identitypostgres.CapabilityPlan, err error) {
+func (i *Issuer) prepareConsumption(ctx context.Context, binding identity.CommandBinding, envelope [32]byte, proof capability.Proof, replayKeyVersion uint32, currentAddress ...CurrentAddressChangeConsumptionScope) (out identitypostgres.CapabilityPlan, err error) {
+	if len(currentAddress) == 1 {
+		return i.prepareConsumptionProfileForCurrentAddress(ctx, binding, envelope, proof, replayKeyVersion, "", &currentAddress[0])
+	}
+	if len(currentAddress) != 0 {
+		return out, invalid()
+	}
 	return i.prepareConsumptionProfile(ctx, binding, envelope, proof, replayKeyVersion, "")
 }
 
@@ -63,6 +69,10 @@ func (i *Issuer) prepareConsumption(ctx context.Context, binding identity.Comman
 // Only that explicit native profile selects the bridge; existing identifier
 // and privacy callers keep their exact operation verification contract.
 func (i *Issuer) prepareConsumptionProfile(ctx context.Context, binding identity.CommandBinding, envelope [32]byte, proof capability.Proof, replayKeyVersion uint32, profile string) (out identitypostgres.CapabilityPlan, err error) {
+	return i.prepareConsumptionProfileForCurrentAddress(ctx, binding, envelope, proof, replayKeyVersion, profile, nil)
+}
+
+func (i *Issuer) prepareConsumptionProfileForCurrentAddress(ctx context.Context, binding identity.CommandBinding, envelope [32]byte, proof capability.Proof, replayKeyVersion uint32, profile string, currentAddress *CurrentAddressChangeConsumptionScope) (out identitypostgres.CapabilityPlan, err error) {
 	if i == nil || i.service == nil || ctx == nil || i.keys[replayKeyVersion] == ([32]byte{}) {
 		return out, invalid()
 	}
@@ -87,6 +97,21 @@ func (i *Issuer) prepareConsumptionProfile(ctx context.Context, binding identity
 	}
 	if grant.EnvelopeDigest() != envelope {
 		return out, identity.ForbiddenError{}
+	}
+	if currentAddress != nil {
+		if profile != "" || !currentAddress.matches(binding, grant.Payload(), i.audience) {
+			return out, identity.ForbiddenError{}
+		}
+		now := i.clock()
+		if err := issuerContext(ctx); err != nil {
+			return out, err
+		}
+		if now.IsZero() {
+			return out, identity.UnavailableError{}
+		}
+		if !now.Before(grant.Payload().ExpiresAt) {
+			return out, identity.ForbiddenError{}
+		}
 	}
 	if profile != "" && (grant.Payload().Resource != string(binding.RecordID) || !emailConsumptionAction(grant.Payload(), profile, binding.OperationID)) {
 		return out, identity.ForbiddenError{}

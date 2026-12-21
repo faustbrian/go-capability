@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a narrow current-address email-change consumption preparation bridge,
+  preserving original verified-address versions, candidate intent, envelope,
+  exclusive expiry and replay identity through the existing one-use owner.
+
 - Retire and confirm exact original One Tap callback grants inside the registered
   native retirement Work, using the existing one-use row owner without proof
   renewal, new storage or terminal cascade acknowledgement.
