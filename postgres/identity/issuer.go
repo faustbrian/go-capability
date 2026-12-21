@@ -190,6 +190,9 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 		}
 	}()
 	for _, v := range inputs {
+		if !otpResetRecipientPurposeAllowed(b, capability.Purpose(v.Operation)) {
+			return out, invalid()
+		}
 		if v.Caveats["password.profile"] == requiredPasswordChangeProfile && !selection.requiredPasswordChange || selection.requiredPasswordChange && !requiredPasswordChangePayload(b, v) {
 			return out, invalid()
 		}
@@ -224,7 +227,7 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 			return out, invalid()
 		}
 		preserveID := fixedChallengeID || selection.privacyDownload || selection.requiredPasswordChange
-		if !preserveID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && v.Operation != "identity.password.reset-complete" || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
+		if !preserveID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && capability.Purpose(v.Operation) != resetRecipientPurpose(b) || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
 			return out, invalid()
 		}
 		if _, e := i.verificationTarget(v); e != nil {
@@ -296,7 +299,7 @@ func (i *Issuer) PrepareRegistration(ctx context.Context, b identity.CommandBind
 // workflow owns the complete reset profile and current recovery-factor policy.
 // Retain the returned original custody across retries and unknown outcomes.
 func (i *Issuer) PrepareResetRecipient(ctx context.Context, b identity.CommandBinding, user identity.UserID, input capability.Payload) (PreparedIssuance, error) {
-	if user == "" {
+	if user == "" || b.SchemaID == identity.OTPPasswordResetRequestOperation().SchemaID {
 		return PreparedIssuance{}, invalid()
 	}
 	return i.prepare(ctx, b, "", user, "", []capability.Payload{input})
@@ -411,6 +414,9 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 		return invalid()
 	}
 	for n, v := range p.Grants {
+		if !otpResetRecipientPurposeAllowed(b, v.Purpose) {
+			return invalid()
+		}
 		if !oauthReauthenticationIssuancePurposeAllowed(b, v.Purpose) {
 			return invalid()
 		}
@@ -438,7 +444,7 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 		if oauthRPIssuanceOperation(b) && v.Purpose != "identity.oauth.callback" {
 			return invalid()
 		}
-		if p.RegistrationUserID != "" && v.Purpose != "identity.identifier.verify" || p.ResetRecipientUserID != "" && v.Purpose != "identity.password.reset-complete" || p.MagicLinkRecipientUserID != "" && v.Purpose != "identity.magic-link.consume" || p.MFAContinuationUserID != "" && v.Purpose != "identity.mfa.complete" {
+		if p.RegistrationUserID != "" && v.Purpose != "identity.identifier.verify" || p.ResetRecipientUserID != "" && v.Purpose != resetRecipientPurpose(b) || p.MagicLinkRecipientUserID != "" && v.Purpose != "identity.magic-link.consume" || p.MFAContinuationUserID != "" && v.Purpose != "identity.mfa.complete" {
 			return invalid()
 		}
 		if i.keys[v.ReplayKeyVersion] == ([32]byte{}) || v.MaxUses != 1 || v.ProofFingerprint == ([32]byte{}) || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
@@ -847,6 +853,9 @@ func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityI
 	}
 	if p.ResetRecipientUserID == "" {
 		return issuerSubject(b, p.RegistrationUserID)
+	}
+	if b.SchemaID == identity.OTPPasswordResetRequestOperation().SchemaID {
+		return string(p.ResetRecipientUserID), p.RegistrationUserID == "" && issuerText(string(p.ResetRecipientUserID)) && otpResetRecipientBinding(b)
 	}
 	op := identity.FeatureOperation{Owner: "identity/password", OperationID: "identity.password.reset-request", SchemaID: "password-reset-request", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordOmitted, SubjectRequirement: identity.FeatureSubjectAnonymousFlow}
 	if b.SchemaID == "password-reset-request-captcha" {

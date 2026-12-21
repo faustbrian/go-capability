@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Prepare the original hidden email-code password-reset grant for the exact
+  selected anonymous OTP request through the existing recipient, encrypted
+  custody and recovery owners. Keep ordinary reset separate; native eligibility,
+  code/password/session effects and Kernel preparation remain downstream.
+
 - Prepare the native password owner's original short, non-bearer required-change
   child and exact consumption through existing durable issuance, encrypted
   preparation and one-use owners. Preserve all original scope and retry custody;

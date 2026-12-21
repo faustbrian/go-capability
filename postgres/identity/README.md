@@ -793,6 +793,25 @@ Nonmatching origin rows remain conflicting evidence, not absence. This vote
 does not certify delivery/audit/lifecycle owners or reconstruct success.
 Ordinary and signup missing-evidence recovery remains unchanged.
 
+For the distinct selected email-code request, use
+`issuer.PrepareOTPPasswordResetRecipient(ctx, originalBinding, userID, payload)`
+under the exact root `OTPPasswordResetRequestOperation()` descriptor. It prepares
+one hidden `identity.otp.password-reset` grant using the same
+`ResetRecipientUserID`, original encrypted preparation and retained-key recovery
+owners. The original anonymous request, recipient, signed scope and exclusive
+expiry survive checkpoint and restoration; restoration cannot disclose the proof
+again. Ordinary reset, signup and generic preparation cannot borrow this profile
+or its purpose. No schema or SQL change is required.
+
+The public Kernel contract at `856af276033a` admits that selected issuance
+declaration and retains its exact same-invocation verified-email/password
+recipient fence. The native password, OTP and factor owners still authenticate
+the original browser/challenge, complete recovery scope and current authority.
+Issuer preparation does not enable the Kernel's deliberately closed selected
+native preparation, code consumption, password mutation or session effects.
+Those native owners must be integrated and proved with real PostgreSQL before
+claiming a working email-code reset workflow.
+
 Install `PasswordResetDeliveryIndexMigrations()` only for a consumer that
 needs bounded account lookup of original email-reset delivery commands. Apply
 the existing `Migrations()` history first, then run this separate concurrent
