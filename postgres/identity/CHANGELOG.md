@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add a separate opt-in concurrent index for retained email-code password-reset
+  origins. Existing capability/reset ledgers and one-use behavior are unchanged.
+
 - Authenticate the original hidden capability from sealed email-code reset
   input/generated custody through the existing consumption owner. Preserve
   original replay identity, expiry and joint code/browser custody without
