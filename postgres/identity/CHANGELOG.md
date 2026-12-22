@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Admit the anonymous phone SMS-code signin origin to MFA continuation child
+  preparation. Its exact operation, native schema and browser stay bound in
+  encrypted custody; other primary origins cannot restore or reuse the child.
+
 - Add a narrow current-address email-change consumption preparation bridge,
   preserving original verified-address versions, candidate intent, envelope,
   exclusive expiry and replay identity through the existing one-use owner.

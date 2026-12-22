@@ -273,7 +273,8 @@ This seam does not issue sessions or provide a primary-address change workflow.
 
 `issuer.PrepareMFAContinuation(ctx, consumeBinding, payload)` signs one
 `identity.mfa.complete` child for the closed anonymous magic-link consumption,
-password-signin, username-signin or phone-password-signin profile. Each retains
+password-signin, username-signin, phone-password-signin or phone SMS-code
+signin (`identity.phone.signin.native-v1`) profile. Each retains
 its exact original operation and schema; encrypted restoration never converts
 one into another.
 Supply the canonical challenge ID and exact MFA profile/scope caveats
