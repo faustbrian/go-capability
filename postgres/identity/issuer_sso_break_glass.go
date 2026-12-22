@@ -26,9 +26,18 @@ const ssoBreakGlassLifetime = 15 * time.Minute
 // bounded preparation grants no eligibility, policy access, consumption or
 // delivery authority; retain its original custody across retries and recovery.
 func (i *Issuer) PrepareSSOBreakGlass(ctx context.Context, binding identity.CommandBinding, policyVersion uint64, issuedAt time.Time) (PreparedIssuance, error) {
+	return i.PrepareSSOBreakGlassUntil(ctx, binding, policyVersion, issuedAt, issuedAt.Add(ssoBreakGlassLifetime))
+}
+
+// PrepareSSOBreakGlassUntil is PrepareSSOBreakGlass with a caller-shortened
+// whole-second UTC expiry. expiresAt must be after issuedAt and at most fifteen
+// minutes after it; anything else is refused without signing. The lifetime can
+// only shrink: the fifteen-minute bound is never extended. Every other payload
+// property and custody rule is unchanged.
+func (i *Issuer) PrepareSSOBreakGlassUntil(ctx context.Context, binding identity.CommandBinding, policyVersion uint64, issuedAt, expiresAt time.Time) (PreparedIssuance, error) {
 	if i == nil || i.audience != ssoBreakGlassAudience || !ssoBreakGlassBinding(binding) ||
 		policyVersion == 0 || policyVersion == ^uint64(0) ||
-		!ssoBreakGlassInstant(issuedAt) || !ssoBreakGlassInstant(issuedAt.Add(ssoBreakGlassLifetime)) {
+		!ssoBreakGlassInstant(issuedAt) || !ssoBreakGlassLifetimeWithin(issuedAt, expiresAt) {
 		return PreparedIssuance{}, invalid()
 	}
 	correlation, err := kernel.SSOBreakGlassIssueGrantCorrelation(binding)
@@ -39,10 +48,16 @@ func (i *Issuer) PrepareSSOBreakGlass(ctx context.Context, binding identity.Comm
 		Version: 1, Issuer: i.issuer, Audiences: []string{ssoBreakGlassAudience},
 		Subject: string(binding.UserID), Tenant: string(binding.TenantID), Resource: binding.RecordID,
 		Operation: string(ssoBreakGlassConsumePurpose), CorrelationID: correlation,
-		IssuedAt: issuedAt, NotBefore: issuedAt, ExpiresAt: issuedAt.Add(ssoBreakGlassLifetime), MaxUses: 1,
+		IssuedAt: issuedAt, NotBefore: issuedAt, ExpiresAt: expiresAt, MaxUses: 1,
 		Caveats: map[string]string{ssoBreakGlassPolicyCaveat: strconv.FormatUint(policyVersion, 10)},
 	}
 	return i.prepareSelectedPlan(ctx, binding, kernel.CapabilityIssuancePlan{}, []capability.Payload{payload}, false, true)
+}
+
+// ssoBreakGlassLifetimeWithin admits a whole-second UTC expiry strictly after
+// issuance and no later than the fifteen-minute bound.
+func ssoBreakGlassLifetimeWithin(issuedAt, expiresAt time.Time) bool {
+	return ssoBreakGlassInstant(expiresAt) && expiresAt.After(issuedAt) && !expiresAt.After(issuedAt.Add(ssoBreakGlassLifetime))
 }
 
 // Reserve both names, including mismatched pairs, so generic profiles cannot
@@ -101,6 +116,6 @@ func ssoBreakGlassPayloadProfile(p capability.Payload) bool {
 	return p.Version == 1 && p.Operation == string(ssoBreakGlassConsumePurpose) &&
 		!p.Bearer && p.MaxUses == 1 && len(p.Audiences) == 1 && p.Audiences[0] == ssoBreakGlassAudience &&
 		ssoBreakGlassInstant(p.IssuedAt) && ssoBreakGlassInstant(p.NotBefore) && p.NotBefore.Equal(p.IssuedAt) &&
-		ssoBreakGlassInstant(p.ExpiresAt) && p.ExpiresAt.Equal(p.IssuedAt.Add(ssoBreakGlassLifetime)) &&
+		ssoBreakGlassLifetimeWithin(p.IssuedAt, p.ExpiresAt) &&
 		len(p.Caveats) == 1 && err == nil && version != 0 && version != ^uint64(0) && strconv.FormatUint(version, 10) == encoded
 }

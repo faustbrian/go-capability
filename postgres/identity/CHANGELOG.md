@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `Issuer.PrepareSSOBreakGlassUntil`, which signs a break-glass recovery
+  grant with a caller-shortened whole-second UTC expiry after issuance and at
+  most fifteen minutes after it. `PrepareSSOBreakGlass` still signs exactly
+  fifteen minutes. Restoration and consumption accept any lifetime within that
+  bound and still refuse a longer one.
+
 - Admit the anonymous phone SMS-code signin origin to MFA continuation child
   preparation. Its exact operation, native schema and browser stay bound in
   encrypted custody; other primary origins cannot restore or reuse the child.

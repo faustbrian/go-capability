@@ -150,3 +150,23 @@ func TestSSOBreakGlassOriginRejectsAuthenticatedBroaderPayload(t *testing.T) {
 		t.Fatal("foreign signature key retained original projection", err)
 	}
 }
+
+func TestSSOBreakGlassOriginAdmitsShortenedLifetimeUntilItsOwnExpiry(t *testing.T) {
+	i, config, b, prepared, _ := ssoBreakGlassOriginFixture(t)
+	candidate := prepared.state.grants[0].Payload()
+	candidate.Caveats = map[string]string{"sso.break-glass.policy-version": "7"}
+	candidate.ExpiresAt = candidate.IssuedAt.Add(2 * time.Minute)
+	proof, _, err := i.service.Issue(context.Background(), candidate)
+	if err != nil {
+		t.Fatal("shortened signed fixture unavailable", err)
+	}
+	i.clock = func() time.Time { return candidate.IssuedAt.Add(time.Minute) }
+	if grant, err := i.authenticateSSOBreakGlassOrigin(context.Background(), proof, b.TenantID, b.RecordID, 7); err != nil || !grant.Payload().ExpiresAt.Equal(candidate.ExpiresAt) {
+		t.Fatal("shortened original lost recovery authority before its own expiry", err)
+	}
+	i.clock = func() time.Time { return candidate.ExpiresAt }
+	if grant, err := i.authenticateSSOBreakGlassOrigin(context.Background(), proof, b.TenantID, b.RecordID, 7); err == nil || grant.Payload().Version != 0 {
+		t.Fatal("shortened original outlived its own expiry")
+	}
+	i.clock = config.Crypto.Clock
+}
