@@ -840,6 +840,9 @@ func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityI
 		if b.OperationID == "identity.phone.password-signin" {
 			op.Owner, op.OperationID, op.SchemaID = "identity/phone", "identity.phone.password-signin", "phone-password-signin"
 		}
+		if b.OperationID == "identity.phone.signin" {
+			op.Owner, op.OperationID, op.SchemaID = "identity/phone", "identity.phone.signin", "identity.phone.signin.native-v1"
+		}
 		return string(p.MFAContinuationUserID), p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && issuerText(string(p.MFAContinuationUserID)) && b.UserID == "" && b.AnonymousFlowID != "" && b.ValidateFor(op) == nil
 	}
 	if p.MagicLinkRecipientUserID != "" {
