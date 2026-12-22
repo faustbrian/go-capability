@@ -430,3 +430,50 @@ func TestSSOBreakGlassIssuerShortensButNeverExtendsTheLifetime(t *testing.T) {
 		t.Fatal("original constructor no longer signs exactly fifteen minutes", err)
 	}
 }
+
+func TestSSOBreakGlassShortenedGrantCannotBorrowTheOriginalPlan(t *testing.T) {
+	i, config, b, issuedAt := ssoBreakGlassIssuerFixture(t)
+	original, err := i.PrepareSSOBreakGlass(context.Background(), b, 7, issuedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortened, err := i.PrepareSSOBreakGlassUntil(context.Background(), b, 7, issuedAt, issuedAt.Add(5*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalPlan, err := original.Plan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortenedPlan, err := shortened.Plan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reflect.DeepEqual(originalPlan.Grants[0], shortenedPlan.Grants[0]) ||
+		originalPlan.Grants[0].ExpiresAt == shortenedPlan.Grants[0].ExpiresAt ||
+		originalPlan.Grants[0].ProofFingerprint == shortenedPlan.Grants[0].ProofFingerprint {
+		t.Fatal("shortened grant produced the original plan metadata")
+	}
+	grant := shortened.state.grants[0]
+	if metadata, err := i.grantSubjectPlan(b, string(b.UserID), grant, i.current); err != nil || reflect.DeepEqual(metadata, originalPlan.Grants[0]) {
+		t.Fatal("shortened grant restaged as the original plan", err)
+	}
+	codec, _ := preparationFixture(t, i, config)
+	originalWire, err := codec.CheckpointPreparation(context.Background(), original, 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortenedWire, err := codec.CheckpointPreparation(context.Background(), shortened, 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := codec.RestorePreparation(context.Background(), b, 3, originalPlan, shortenedWire); err == nil || restored.state != nil {
+		t.Fatal("shortened custody restored under the original plan")
+	}
+	if restored, err := codec.RestorePreparation(context.Background(), b, 3, shortenedPlan, originalWire); err == nil || restored.state != nil {
+		t.Fatal("original custody restored under the shortened plan")
+	}
+	if restored, err := codec.RestorePreparation(context.Background(), b, 3, shortenedPlan, shortenedWire); err != nil || restored.state == nil {
+		t.Fatal("shortened custody did not restore under its own plan", err)
+	}
+}
