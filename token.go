@@ -3,10 +3,8 @@ package capability
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -194,76 +192,15 @@ func Parse(token string, limits Limits) (Parsed, error) {
 // collaborator diagnostics; callbacks remain borrowed/cooperative. Authorize and
 // Consume remain explicit; no cache/worker is added (DEC-004/005/009/010).
 func Verify(ctx context.Context, token string, resolver Resolver, options VerifyOptions) (Grant, error) {
-	if err := contextError(ctx); err != nil {
-		return Grant{}, err
-	}
-	if resolver == nil || options.Now.IsZero() || options.Skew < 0 ||
-		!validText(options.Issuer, options.Limits.MaxFieldBytes, true) {
-		return Grant{}, ErrInvalidConfiguration
-	}
-	parsed, err := Parse(token, options.Limits)
+	verified, err := verifyAuthenticatedToken(ctx, token, resolver, options, grantVerification)
 	if err != nil {
 		return Grant{}, err
 	}
-	if parsed.Payload.Issuer != options.Issuer {
-		return Grant{}, ErrUnauthorized
+	if err := verifyCurrentTokenRevocation(ctx, verified, options.Revocations); err != nil {
+		return Grant{}, err
 	}
-	resolved, err := resolver.Resolve(ctx, parsed.Header.KeyID, parsed.Header.Algorithm)
-	if err != nil {
-		return Grant{}, redactResolver(err)
-	}
-	if resolved.Verifier == nil {
-		return Grant{}, ErrUnknownKey
-	}
-	if !validText(resolved.Issuer, options.Limits.MaxFieldBytes, true) {
-		return Grant{}, ErrInvalidConfiguration
-	}
-	if resolved.Issuer != options.Issuer {
-		return Grant{}, ErrUnauthorized
-	}
-	if resolved.Verifier.Algorithm() != parsed.Header.Algorithm {
-		return Grant{}, ErrAlgorithmMismatch
-	}
-	if resolved.Revoked {
-		return Grant{}, ErrKeyRevoked
-	}
-	if resolved.Disabled {
-		return Grant{}, ErrKeyDisabled
-	}
-	now := options.Now.UTC()
-	if (!resolved.NotBefore.IsZero() && now.Before(resolved.NotBefore)) ||
-		(!resolved.NotAfter.IsZero() && !now.Before(resolved.NotAfter)) {
-		return Grant{}, ErrKeyNotActive
-	}
-	if err := resolved.Verifier.Verify(ctx, parsed.signingInput, parsed.signature); err != nil {
-		if errors.Is(err, ErrInvalidSignature) {
-			return Grant{}, ErrInvalidSignature
-		}
-		return Grant{}, redact(ErrInvalidSignature, err)
-	}
-	if now.Add(options.Skew).Before(parsed.Payload.IssuedAt) ||
-		now.Add(options.Skew).Before(parsed.Payload.NotBefore) {
-		return Grant{}, ErrNotYetValid
-	}
-	if !now.Add(-options.Skew).Before(parsed.Payload.ExpiresAt) {
-		return Grant{}, ErrExpired
-	}
-	if options.Revocations != nil {
-		revoked, checkErr := options.Revocations.Check(ctx, RevocationQuery{
-			Issuer: parsed.Payload.Issuer, Tenant: parsed.Payload.Tenant,
-			CapabilityID: parsed.Payload.ID, KeyID: parsed.Header.KeyID,
-			Subject: parsed.Payload.Subject, Resource: parsed.Payload.Resource,
-			IssuedAt: parsed.Payload.IssuedAt,
-		})
-		if checkErr != nil {
-			return Grant{}, redact(ErrRevocationUnknown, checkErr)
-		}
-		if revoked {
-			return Grant{}, ErrRevoked
-		}
-	}
-	grant := newGrant(parsed.Payload, parsed.Header)
-	grant.envelopeDigest = sha256.Sum256([]byte(token))
+	grant := newGrant(verified.payload, verified.header)
+	grant.envelopeDigest = verified.digest
 	return grant, nil
 }
 

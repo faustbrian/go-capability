@@ -1,5 +1,9 @@
 # Identity capability PostgreSQL participant
 
+See [original current-address change proof](email-current-address-consumption.md)
+for the selected email-change bridge. It prepares the existing one-use plan;
+native email continuation and atomic mutation remain separate requirements.
+
 `issuer.PreparePrivacyExportDownload(ctx, binding, payload)` prepares one
 subject-bound, one-use `identity.privacy-export.download` grant only for the
 exact self-user `identity.privacy-export.download-capability-issue` /
@@ -184,6 +188,30 @@ The organization owner must still fence current verified-recipient and session
 authority, policy and limits and consume atomically with membership/audit effects
 through the sole identity coordinator. The existing native coordinator must
 support that closed invitation profile before this preparation can be executed.
+
+`PrepareSSODomainChallengeConsumption(ctx, binding, proof, replayKeyVersion,
+selected)` authenticates the original `identity.sso.domain-verify` grant only for
+`identity.organization.domain.evidence.apply` (`organization-domain-evidence`,
+v1). Supply the native owner's retained `kernel.SSODomainChallengeIssuanceSelection`
+and original replay-key version, not client-selected expected values. The proof
+command's record is the organization; the signed resource stays the original
+immutable claim. Tenant, original issuer/current actor, envelope, exact window,
+canonical domain, method, claim/ownership versions and SSO generation must match.
+The original issuance command and the later proof command are distinct.
+
+An empty provider ID and zero provider version retain the exact legacy six-
+caveat domain-only profile. Selecting a complete native provider ID/version
+pair requires exactly eight caveats, adding that exact `provider` and its
+canonical decimal `provider-version`. Partial selections, mismatches and
+missing/additional caveats deny; provider selection grants no routing rights.
+
+This read-only call preserves original proof custody, purpose, expiry and replay
+identity. It does not consume, sign, renew, observe a domain or authorize a proof.
+Selection scalars alone are not authenticated historical provenance. The native
+Kernel/SSO owner must authenticate retained issuance, and the sole Organization
+Work must fence current authority and the selected generation, then consume once
+atomically with the organization proof effect. Ordinary generic consumption and
+the existing invitation profile remain unchanged.
 
 Original `identity.organization.invitation-send` / `organization-invitation-send`
 v1 recovery additionally permits the existing fenced absence proof for exactly
@@ -381,6 +409,24 @@ The existing Participant and sole identity coordinator must consume capability,
 OTP and risk atomically with canonical password replacement and required
 session effects.
 These adapter seams do not establish complete phone recovery acceptance.
+
+`issuer.PrepareOTPPasswordResetConsumption(ctx, originalJointResetCommand,
+originalReplayVersion)` authenticates the hidden capability retained by the exact
+root `OTPPasswordResetOperation()` input or generated command. Password or typed
+verifier, original proof, submitted email code and browser cookie remain together
+unchanged. The signed password resource, tenant, user, audience and one-use bound
+must match; ordinary link/phone reset and metadata-only commands are rejected.
+Configured signature, exclusive expiry and revocation policy still apply. The
+original retained replay key and envelope identity survive retries and rotation;
+preparation never signs, transfers, reserves, consumes or opens a transaction.
+
+This returns only the existing `CapabilityPlan`. The native owners must prove
+durable original issuance, complete recovery scope, code/browser possession and
+current account/credential/factor authority. The sole coordinator and existing
+capability participant must consume capability and OTP with password replacement
+and required session effects in the same Work. This adapter does not enable the
+Kernel's closed selected preparation or execution; real-PostgreSQL workflow
+acceptance remains a separate native composition requirement.
 
 `issuer.PreparePasswordResetConsumption(ctx, originalResetCommand,
 originalReplayVersion)` derives a one-use consumption plan directly from the
@@ -768,6 +814,25 @@ the original command are absent under the coordinator's locked recovery scope.
 Nonmatching origin rows remain conflicting evidence, not absence. This vote
 does not certify delivery/audit/lifecycle owners or reconstruct success.
 Ordinary and signup missing-evidence recovery remains unchanged.
+
+For the distinct selected email-code request, use
+`issuer.PrepareOTPPasswordResetRecipient(ctx, originalBinding, userID, payload)`
+under the exact root `OTPPasswordResetRequestOperation()` descriptor. It prepares
+one hidden `identity.otp.password-reset` grant using the same
+`ResetRecipientUserID`, original encrypted preparation and retained-key recovery
+owners. The original anonymous request, recipient, signed scope and exclusive
+expiry survive checkpoint and restoration; restoration cannot disclose the proof
+again. Ordinary reset, signup and generic preparation cannot borrow this profile
+or its purpose. No schema or SQL change is required.
+
+The public Kernel contract at `856af276033a` admits that selected issuance
+declaration and retains its exact same-invocation verified-email/password
+recipient fence. The native password, OTP and factor owners still authenticate
+the original browser/challenge, complete recovery scope and current authority.
+Issuer preparation does not enable the Kernel's deliberately closed selected
+native preparation, code consumption, password mutation or session effects.
+Those native owners must be integrated and proved with real PostgreSQL before
+claiming a working email-code reset workflow.
 
 Install `PasswordResetDeliveryIndexMigrations()` only for a consumer that
 needs bounded account lookup of original email-reset delivery commands. Apply

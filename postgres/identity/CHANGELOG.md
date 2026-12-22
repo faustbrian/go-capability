@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+- Add a narrow current-address email-change consumption preparation bridge,
+  preserving original verified-address versions, candidate intent, envelope,
+  exclusive expiry and replay identity through the existing one-use owner.
+
+- Retire and confirm exact original One Tap callback grants inside the registered
+  native retirement Work, using the existing one-use row owner without proof
+  renewal, new storage or terminal cascade acknowledgement.
+
+- Add a separate opt-in concurrent index for retained email-code password-reset
+  origins. Existing capability/reset ledgers and one-use behavior are unchanged.
+
+- Authenticate the original hidden capability from sealed email-code reset
+  input/generated custody through the existing consumption owner. Preserve
+  original replay identity, expiry and joint code/browser custody without
+  enabling native execution, reserving a use or replacing ordinary reset.
+
+- Prepare the original hidden email-code password-reset grant for the exact
+  selected anonymous OTP request through the existing recipient, encrypted
+  custody and recovery owners. Keep ordinary reset separate; native eligibility,
+  code/password/session effects and Kernel preparation remain downstream.
+
+- Prepare the native password owner's original short, non-bearer required-change
+  child and exact consumption through existing durable issuance, encrypted
+  preparation and one-use owners. Preserve all original scope and retry custody;
+  no ordinary session, reset/MFA relabel or new capability engine is introduced.
+
+- Accept exact provider-bound SSO domain challenge consumption with the native
+  selected provider ID/version pair. Preserve legacy six-caveat domain-only
+  proofs and reject partial, foreign, missing or additional bindings.
+
+- Authenticate the original deletion confirmation in the same native capability
+  owner, retaining its command, purpose, scope, exclusive expiry and replay
+  identity before transactional pending-deletion consumption.
+
+- Read exact expired MagicLink issuance as opaque historical metadata without
+  returning a usable grant, renewing expiry or consuming a use.
+
+- Authenticate the original selected-generation SSO domain challenge for the
+  exact organization proof command. Preserve its immutable claim, signed scope,
+  deadline and replay identity without consuming or renewing it during preparation.
+
+- Reserve administrative MFA recovery issuance for the explicit native preparation
+  method. Supersede unused predecessors in the existing one-use ledger when the host
+  explicitly selects the forward-only recovery supersession migrations.
+
 - Authenticate the unused original session-bearer issuance authorization for
   its exact self-user issue command, signed capsule digest and original command.
   Preserve retained replay identity and the exclusive one-minute deadline;

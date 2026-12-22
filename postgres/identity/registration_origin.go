@@ -157,7 +157,15 @@ func (i *Issuer) readSelectedIssuanceOrigin(ctx context.Context, pool *database.
 		}
 		return
 	}
-	v := grant.Payload()
+	command, replayVersion, superseded, err = i.readAuthenticatedIssuanceOrigin(ctx, pool, signedOriginMetadata{payload: grant.Payload(), header: grant.Header(), digest: grant.EnvelopeDigest()}, purpose, requireIssued, registration, recovery)
+	return
+}
+
+// The same original-authority read and comparisons serve live grants and the
+// separate closed expired-MagicLink projection. Metadata is private and can only
+// arrive from those authenticated callers; this helper does not mint a Grant.
+func (i *Issuer) readAuthenticatedIssuanceOrigin(ctx context.Context, pool *database.Pool, metadata signedOriginMetadata, purpose capability.Purpose, requireIssued, registration bool, recovery *ssoBreakGlassOriginScope) (command identity.CommandID, replayVersion uint32, superseded bool, err error) {
+	v := metadata.payload
 	if v.Version != 1 || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || registration && !registrationOriginProfile(v) {
 		err = identity.ForbiddenError{}
 		return
@@ -190,7 +198,7 @@ func (i *Issuer) readSelectedIssuanceOrigin(ctx context.Context, pool *database.
 	}
 	command, err = identity.ParseCommandID(origin)
 	g, generationErr := strconv.ParseUint(generation, 10, 64)
-	if err != nil || generationErr != nil || g == 0 || keyVersion < 1 || keyVersion > math.MaxUint32 || len(originFingerprint) != 32 || [32]byte(originFingerprint) == ([32]byte{}) || subject != v.Subject || signingID != grant.Header().KeyID || !issued.Equal(v.IssuedAt) || !notBefore.Equal(v.NotBefore) || !expires.Equal(v.ExpiresAt) || uses != 1 {
+	if err != nil || generationErr != nil || g == 0 || keyVersion < 1 || keyVersion > math.MaxUint32 || len(originFingerprint) != 32 || [32]byte(originFingerprint) == ([32]byte{}) || subject != v.Subject || signingID != metadata.header.KeyID || !issued.Equal(v.IssuedAt) || !notBefore.Equal(v.NotBefore) || !expires.Equal(v.ExpiresAt) || uses != 1 {
 		err = identity.ForbiddenError{}
 		return
 	}
@@ -205,10 +213,11 @@ func (i *Issuer) readSelectedIssuanceOrigin(ctx context.Context, pool *database.
 	}
 	var plan identitypostgres.CapabilityPlan
 	var planErr error
-	if recovery != nil {
-		plan, planErr = i.grantReplayPlan(grant, replayVersion)
-	} else {
-		plan, planErr = i.grantPlan(identity.CommandBinding{TenantID: identity.TenantID(v.Tenant)}, identity.UserID(v.Subject), grant, replayVersion)
+	if recovery == nil {
+		planErr = i.validateGrantSubjectPayload(identity.CommandBinding{TenantID: identity.TenantID(v.Tenant)}, v.Subject, v)
+	}
+	if planErr == nil {
+		plan, planErr = i.authenticatedReplayPlan(v, metadata.digest, replayVersion)
 	}
 	canonical, canonicalErr := capability.CanonicalPayload(v, i.limits)
 	digest := sha256.Sum256(canonical)

@@ -153,6 +153,12 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 	fixedChallengeID, breakGlass, sessionTransfer := selection.fixedChallengeID, selection.breakGlass, selection.sessionTransfer
 	registration, resetRecipient, magicLinkRecipient, mfaSubject := plan.RegistrationUserID, plan.ResetRecipientUserID, plan.MagicLinkRecipientUserID, plan.MFAContinuationUserID
 	subject, valid := issuerPlanSubject(b, plan)
+	if selection.requiredPasswordChange != (plan.RequiredPasswordChangeUserID != "") || selection.requiredPasswordChange && len(inputs) != 1 {
+		return out, invalid()
+	}
+	if selection.adminMFARecoveryIssue != adminMFARecoveryIssueSelected(b) || selection.adminMFARecoveryIssue && (!adminMFARecoveryIssueBinding(b) || len(inputs) != 1 || plan.RegistrationUserID != "" || plan.ResetRecipientUserID != "" || plan.MagicLinkRecipientUserID != "" || plan.MFAContinuationUserID != "") {
+		return out, invalid()
+	}
 	if i == nil || i.service == nil || ctx == nil || !valid || len(inputs) == 0 || len(inputs) > 16 || (resetRecipient != "" || magicLinkRecipient != "" || mfaSubject != "" || oauthRPIssuanceOperation(b) || ssoIssuanceOperation(b) || oneTapIssuanceOperation(b) || oauthProxyStartIssuanceOperation(b) || oauthReauthenticationIssuanceSelected(b)) && len(inputs) != 1 || fixedChallengeID != (mfaSubject != "") {
 		return out, invalid()
 	}
@@ -184,6 +190,15 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 		}
 	}()
 	for _, v := range inputs {
+		if !otpResetRecipientPurposeAllowed(b, capability.Purpose(v.Operation)) {
+			return out, invalid()
+		}
+		if v.Caveats["password.profile"] == requiredPasswordChangeProfile && !selection.requiredPasswordChange || selection.requiredPasswordChange && !requiredPasswordChangePayload(b, v) {
+			return out, invalid()
+		}
+		if !adminMFARecoveryIssuePayloadAllowed(b, v) {
+			return out, invalid()
+		}
 		if !oauthReauthenticationIssuancePayloadAllowed(b, v) || oauthReauthenticationIssuanceSelected(b) && v.Issuer != i.issuer {
 			return out, invalid()
 		}
@@ -211,8 +226,8 @@ func (i *Issuer) prepareOriginalSelectedPlan(ctx context.Context, b identity.Com
 		if oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
 			return out, invalid()
 		}
-		preserveID := fixedChallengeID || selection.privacyDownload
-		if !preserveID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && v.Operation != "identity.password.reset-complete" || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
+		preserveID := fixedChallengeID || selection.privacyDownload || selection.requiredPasswordChange
+		if !preserveID && v.ID != "" || fixedChallengeID && !mfaIssuancePayload(v) || v.Subject != string(subject) || registration != "" && v.Operation != "identity.identifier.verify" || resetRecipient != "" && capability.Purpose(v.Operation) != resetRecipientPurpose(b) || magicLinkRecipient != "" && v.Operation != "identity.magic-link.consume" || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
 			return out, invalid()
 		}
 		if _, e := i.verificationTarget(v); e != nil {
@@ -284,7 +299,7 @@ func (i *Issuer) PrepareRegistration(ctx context.Context, b identity.CommandBind
 // workflow owns the complete reset profile and current recovery-factor policy.
 // Retain the returned original custody across retries and unknown outcomes.
 func (i *Issuer) PrepareResetRecipient(ctx context.Context, b identity.CommandBinding, user identity.UserID, input capability.Payload) (PreparedIssuance, error) {
-	if user == "" {
+	if user == "" || b.SchemaID == identity.OTPPasswordResetRequestOperation().SchemaID {
 		return PreparedIssuance{}, invalid()
 	}
 	return i.prepare(ctx, b, "", user, "", []capability.Payload{input})
@@ -380,6 +395,12 @@ func (i *Issuer) Stage(ctx context.Context, w identitypostgres.Work, p PreparedI
 // Exact cryptographic provenance is rederived from Grants in the sealed phase.
 func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) error {
 	_, valid := issuerPlanSubject(b, p)
+	if p.RequiredPasswordChangeUserID != "" && (len(p.Grants) != 1 || p.Grants[0].Purpose != "identity.password.change") {
+		return invalid()
+	}
+	if !adminMFARecoveryIssuePlanAllowed(b, p) {
+		return invalid()
+	}
 	if i == nil || i.service == nil || !valid || p.Contributor != i.Descriptor() || len(p.Grants) == 0 || len(p.Grants) > 16 || (p.ResetRecipientUserID != "" || p.MagicLinkRecipientUserID != "" || p.MFAContinuationUserID != "" || oauthRPIssuanceOperation(b) || ssoIssuanceOperation(b) || oneTapIssuanceOperation(b) || oauthProxyStartIssuanceOperation(b) || oauthReauthenticationIssuanceSelected(b)) && len(p.Grants) != 1 {
 		return invalid()
 	}
@@ -393,6 +414,9 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 		return invalid()
 	}
 	for n, v := range p.Grants {
+		if !otpResetRecipientPurposeAllowed(b, v.Purpose) {
+			return invalid()
+		}
 		if !oauthReauthenticationIssuancePurposeAllowed(b, v.Purpose) {
 			return invalid()
 		}
@@ -420,7 +444,7 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 		if oauthRPIssuanceOperation(b) && v.Purpose != "identity.oauth.callback" {
 			return invalid()
 		}
-		if p.RegistrationUserID != "" && v.Purpose != "identity.identifier.verify" || p.ResetRecipientUserID != "" && v.Purpose != "identity.password.reset-complete" || p.MagicLinkRecipientUserID != "" && v.Purpose != "identity.magic-link.consume" || p.MFAContinuationUserID != "" && v.Purpose != "identity.mfa.complete" {
+		if p.RegistrationUserID != "" && v.Purpose != "identity.identifier.verify" || p.ResetRecipientUserID != "" && v.Purpose != resetRecipientPurpose(b) || p.MagicLinkRecipientUserID != "" && v.Purpose != "identity.magic-link.consume" || p.MFAContinuationUserID != "" && v.Purpose != "identity.mfa.complete" {
 			return invalid()
 		}
 		if i.keys[v.ReplayKeyVersion] == ([32]byte{}) || v.MaxUses != 1 || v.ProofFingerprint == ([32]byte{}) || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || v.ExpiresAt.Unix() <= 0 {
@@ -443,35 +467,44 @@ func (i *Issuer) grantPlan(b identity.CommandBinding, subject identity.UserID, g
 }
 
 func (i *Issuer) grantSubjectPlan(b identity.CommandBinding, subject string, g capability.Grant, version uint32) (identitypostgres.CapabilityPlan, error) {
-	v := g.Payload()
-	if !oauthReauthenticationOriginalPayloadAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !privacyDownloadGrantAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !sessionTransferGrantAllowed(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if oauthProxyStartIssuanceOperation(b) && !oauthProxyStartIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !oneTapIssuancePurposeAllowed(b, capability.Purpose(v.Operation)) || oneTapIssuanceOperation(b) && !oneTapIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if !ssoSAMLLogoutRelayPurposeAllowed(b, capability.Purpose(v.Operation)) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if ssoIssuanceOperation(b) && !ssoIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
-	}
-	if v.Subject != subject || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
-		return identitypostgres.CapabilityPlan{}, invalid()
+	if err := i.validateGrantSubjectPayload(b, subject, g.Payload()); err != nil {
+		return identitypostgres.CapabilityPlan{}, err
 	}
 	return i.grantReplayPlan(g, version)
+}
+
+func (i *Issuer) validateGrantSubjectPayload(b identity.CommandBinding, subject string, v capability.Payload) error {
+	if !adminMFARecoveryIssuePayloadAllowed(b, v) {
+		return invalid()
+	}
+	if !oauthReauthenticationOriginalPayloadAllowed(b, v) {
+		return invalid()
+	}
+	if !privacyDownloadGrantAllowed(b, v) {
+		return invalid()
+	}
+	if !sessionTransferGrantAllowed(b, v) {
+		return invalid()
+	}
+	if !ssoBreakGlassPurposeAllowed(b, capability.Purpose(v.Operation)) || ssoBreakGlassSelected(b) && !ssoBreakGlassPayload(b, v) {
+		return invalid()
+	}
+	if oauthProxyStartIssuanceOperation(b) && !oauthProxyStartIssuancePayload(b, v) {
+		return invalid()
+	}
+	if !oneTapIssuancePurposeAllowed(b, capability.Purpose(v.Operation)) || oneTapIssuanceOperation(b) && !oneTapIssuancePayload(b, v) {
+		return invalid()
+	}
+	if !ssoSAMLLogoutRelayPurposeAllowed(b, capability.Purpose(v.Operation)) {
+		return invalid()
+	}
+	if ssoIssuanceOperation(b) && !ssoIssuancePayload(b, v) {
+		return invalid()
+	}
+	if v.Subject != subject || v.Tenant != string(b.TenantID) || v.Bearer || v.MaxUses != 1 || len(v.Audiences) != 1 || v.Audiences[0] != i.audience || v.ExpiresAt.Location() != time.UTC || v.ExpiresAt.Nanosecond() != 0 || oauthRPIssuanceOperation(b) && !oauthRPIssuancePayload(b, v) {
+		return invalid()
+	}
+	return nil
 }
 
 // grantReplayPlan derives metadata from authenticated original envelope custody.
@@ -482,8 +515,15 @@ func (i *Issuer) grantReplayPlan(g capability.Grant, version uint32) (identitypo
 	if i == nil {
 		return identitypostgres.CapabilityPlan{}, invalid()
 	}
-	v := g.Payload()
-	digest := g.EnvelopeDigest()
+	return i.authenticatedReplayPlan(g.Payload(), g.EnvelopeDigest(), version)
+}
+
+// Both live grants and authenticated historical expiry use the same original
+// derivation. This private helper grants no authority and returns no credential.
+func (i *Issuer) authenticatedReplayPlan(v capability.Payload, digest [32]byte, version uint32) (identitypostgres.CapabilityPlan, error) {
+	if i == nil {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
 	key := i.keys[version]
 	if key == ([32]byte{}) || digest == ([32]byte{}) {
 		return identitypostgres.CapabilityPlan{}, invalid()
@@ -536,6 +576,9 @@ func (i *Issuer) PersistCapabilityIssuance(ctx context.Context, w identitypostgr
 		return invalid()
 	}
 	for n, g := range grants {
+		if b.Plan.RequiredPasswordChangeUserID != "" && !requiredPasswordChangePayload(b.Command, g.Payload()) {
+			return invalid()
+		}
 		if oauthReauthenticationIssuanceSelected(b.Command) {
 			if !oauthReauthenticationIssuancePayloadAllowed(b.Command, g.Payload()) {
 				return invalid()
@@ -630,6 +673,11 @@ func (i *Issuer) PersistCapabilityIssuance(ctx context.Context, w identitypostgr
 				return err
 			}
 		}
+		if cp.Purpose == adminRecoverySupersessionPurpose {
+			if err := persistAdminRecoverySupersession(ctx, b, cp, g, w.Exec); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -677,7 +725,7 @@ func (i *Issuer) RecoverParticipant(ctx context.Context, w identitypostgres.Reco
 			return identitypostgres.RecoveryUnknown, err
 		}
 		if !found {
-			if b.Plan.ResetRecipientUserID != "" || b.Plan.MagicLinkRecipientUserID != "" || b.Plan.MFAContinuationUserID != "" || i.anonymousUpgradeAbsenceProfile(b.Command, b.Plan) || i.organizationInvitationAbsenceProfile(b.Command, b.Plan) || i.samlIDPArrivalAbsenceProfile(b.Command, b.Plan) || i.samlLogoutRelayAbsenceProfile(b.Command, b.Plan) || i.ssoBreakGlassKeyedAbsenceProfile(b.Command, b.Plan) {
+			if b.Plan.ResetRecipientUserID != "" || b.Plan.MagicLinkRecipientUserID != "" || b.Plan.MFAContinuationUserID != "" || b.Plan.RequiredPasswordChangeUserID != "" || i.anonymousUpgradeAbsenceProfile(b.Command, b.Plan) || i.organizationInvitationAbsenceProfile(b.Command, b.Plan) || i.samlIDPArrivalAbsenceProfile(b.Command, b.Plan) || i.samlLogoutRelayAbsenceProfile(b.Command, b.Plan) || i.ssoBreakGlassKeyedAbsenceProfile(b.Command, b.Plan) {
 				return i.recoverAbsentRecipientIssuance(ctx, w, b.Command, cp)
 			}
 			return identitypostgres.RecoveryUnknown, nil
@@ -748,6 +796,12 @@ func issuerSubject(b identity.CommandBinding, registration identity.UserID) (str
 // Reset selection is not a general anonymous subject override. Keep signup's
 // historical rules intact and bind the independent existing-recipient profile.
 func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityIssuancePlan) (string, bool) {
+	if p.RequiredPasswordChangeUserID != "" {
+		return string(p.RequiredPasswordChangeUserID), requiredPasswordChangeIssuerBinding(b) && issuerText(string(p.RequiredPasswordChangeUserID)) && p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
+	}
+	if adminMFARecoveryIssueSelected(b) {
+		return string(b.UserID), adminMFARecoveryIssueBinding(b) && p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && p.MFAContinuationUserID == ""
+	}
 	if oauthReauthenticationIssuanceSelected(b) {
 		return oauthReauthenticationIssuanceSubject(b, p)
 	}
@@ -799,6 +853,9 @@ func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityI
 	}
 	if p.ResetRecipientUserID == "" {
 		return issuerSubject(b, p.RegistrationUserID)
+	}
+	if b.SchemaID == identity.OTPPasswordResetRequestOperation().SchemaID {
+		return string(p.ResetRecipientUserID), p.RegistrationUserID == "" && issuerText(string(p.ResetRecipientUserID)) && otpResetRecipientBinding(b)
 	}
 	op := identity.FeatureOperation{Owner: "identity/password", OperationID: "identity.password.reset-request", SchemaID: "password-reset-request", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordOmitted, SubjectRequirement: identity.FeatureSubjectAnonymousFlow}
 	if b.SchemaID == "password-reset-request-captcha" {

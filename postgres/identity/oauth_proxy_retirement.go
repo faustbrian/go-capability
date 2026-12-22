@@ -66,9 +66,22 @@ func confirmOAuthProxyOriginGrantTerminal(ctx context.Context, scope kernel.OAut
 }
 
 func observeOAuthProxyOriginGrant(ctx context.Context, scope kernel.OAuthProxyOriginRetirementScope, grant kernel.CapabilityPlan, query func(context.Context, string, ...any) (string, error), statement string) error {
-	if ctx == nil || query == nil || !issuerText(string(scope.TenantID)) ||
-		(scope.GrantPurpose != "identity.oauth.proxy-forward" && scope.GrantPurpose != "identity.oauth.callback") ||
-		string(grant.Purpose) != scope.GrantPurpose || !issuerText(grant.CapabilityID) || grant.ReplayKeyVersion == 0 || grant.MaxUses != 1 ||
+	if scope.GrantPurpose != "identity.oauth.proxy-forward" && scope.GrantPurpose != "identity.oauth.callback" {
+		return invalid()
+	}
+	return observeOriginGrant(ctx, originGrantLocator{tenant: scope.TenantID, origin: scope.OriginCommandID, flow: scope.FlowID, purpose: scope.GrantPurpose}, grant, query, statement)
+}
+
+type originGrantLocator struct {
+	tenant  identity.TenantID
+	origin  identity.CommandID
+	flow    identity.PreAuthTransactionID
+	purpose string
+}
+
+func observeOriginGrant(ctx context.Context, origin originGrantLocator, grant kernel.CapabilityPlan, query func(context.Context, string, ...any) (string, error), statement string) error {
+	if ctx == nil || query == nil || !issuerText(string(origin.tenant)) || !issuerText(origin.purpose) ||
+		string(grant.Purpose) != origin.purpose || !issuerText(grant.CapabilityID) || grant.ReplayKeyVersion == 0 || grant.MaxUses != 1 ||
 		grant.ReplayDigest == ([32]byte{}) || grant.ProofFingerprint == ([32]byte{}) || grant.ExpiresAt.IsZero() || grant.ExpiresAt.Nanosecond() != 0 ||
 		grant.ExpiresAt.Year() < 1 || grant.ExpiresAt.Year() > 9999 {
 		return invalid()
@@ -76,14 +89,14 @@ func observeOAuthProxyOriginGrant(ctx context.Context, scope kernel.OAuthProxyOr
 	if err := issuerContext(ctx); err != nil {
 		return err
 	}
-	if _, err := identity.ParseCommandID(string(scope.OriginCommandID)); err != nil {
+	if _, err := identity.ParseCommandID(string(origin.origin)); err != nil {
 		return invalid()
 	}
-	if _, err := identity.ParsePreAuthTransactionID(string(scope.FlowID)); err != nil {
+	if _, err := identity.ParsePreAuthTransactionID(string(origin.flow)); err != nil {
 		return invalid()
 	}
-	result, err := query(ctx, statement, string(scope.TenantID), scope.GrantPurpose, int64(grant.ReplayKeyVersion),
-		grant.ReplayDigest[:], grant.CapabilityID, grant.ProofFingerprint[:], string(scope.OriginCommandID), string(scope.FlowID), grant.ExpiresAt.UTC())
+	result, err := query(ctx, statement, string(origin.tenant), origin.purpose, int64(grant.ReplayKeyVersion),
+		grant.ReplayDigest[:], grant.CapabilityID, grant.ProofFingerprint[:], string(origin.origin), string(origin.flow), grant.ExpiresAt.UTC())
 	if err != nil {
 		return err
 	}

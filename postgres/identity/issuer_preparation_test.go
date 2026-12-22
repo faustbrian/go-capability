@@ -30,6 +30,43 @@ func preparationFixture(t testing.TB, i *Issuer, c IssuerConfig) (*IssuancePrepa
 	return codec, config
 }
 
+func TestIssuancePreparationRequiredPasswordChangeMetadataEncoding(t *testing.T) {
+	i, config, b, _ := issuerFixture(t)
+	b.CommandID = "AQEBAQEBAQEBAQEBAQEBAQ"
+	b = magicLinkIssuerBinding(b)
+	b.OperationID, b.SchemaID = "identity.password.signin", "password-signin"
+	codec, _ := preparationFixture(t, i, config)
+	plan := identitypostgres.CapabilityIssuancePlan{
+		Contributor: i.Descriptor(),
+		Grants: []identitypostgres.CapabilityPlan{{
+			CapabilityID:     "synthetic-id",
+			Purpose:          "identity.password.change",
+			ReplayDigest:     [32]byte{1},
+			ReplayKeyVersion: 2,
+			ProofFingerprint: [32]byte{2},
+			ExpiresAt:        time.Unix(2000000000, 0).UTC(),
+			MaxUses:          1,
+		}},
+	}
+	for _, tc := range []struct {
+		name, user, digest string
+	}{
+		{"ordinary user", "existing-user", "3e4b38c8af3cc77e4c4d9008c3a0f50998091f9707eec241c6d9d46f39fea988"},
+		{"maximum accepted user length", strings.Repeat("u", 128), "eb03f45d83f1fb0e4c12a10ff10287211db2e5df77f174c71620ae1bd1fa843e"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan.RequiredPasswordChangeUserID = identity.UserID(tc.user)
+			got, err := codec.preparationContext(b, 1, plan)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if digest := got.Values()["binding-and-plan"]; digest != tc.digest {
+				t.Fatalf("serialized metadata digest = %s, want %s", digest, tc.digest)
+			}
+		})
+	}
+}
+
 func TestIssuancePreparationFrozenAnonymousBatch(t *testing.T) {
 	i, c, b, v := issuerFixture(t)
 	b = registrationIssuerBinding(b)
