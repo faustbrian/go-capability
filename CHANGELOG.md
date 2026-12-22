@@ -30,6 +30,12 @@ the module follows semantic versioning.
   `.golib.yaml`, `modules.json`, `packages.json`, the Makefiles, the cspell
   setup, the API baselines and the `.verification` evidence are removed.
 
+### Documentation
+
+- Refresh the specification authority review: record RFC 8259 Erratum 9095,
+  RFC 3986 Erratum 9147 and the rejection of RFC 9110 Errata 9162 and 9164
+  as behavior-neutral, with no decision or conformance-binding changes.
+
 ### Security
 
 - Select Go 1.27.4 for verification and runtime builds to include the
