@@ -30,8 +30,29 @@ import (
 // malformed, foreign, expired or revoked proof returns Forbidden; verification
 // uncertainty, an invalid clock or panic returns Unavailable. Cancellation
 // stays classified, diagnostics are redacted and failures return a zero plan.
-func (i *Issuer) PrepareOneTapCallbackConsumption(ctx context.Context, originalStart identity.CommandBinding, proof capability.Proof, replayKeyVersion uint32) (out identitypostgres.CapabilityPlan, err error) {
+func (i *Issuer) PrepareOneTapCallbackConsumption(ctx context.Context, originalStart identity.CommandBinding, proof capability.Proof, replayKeyVersion uint32) (identitypostgres.CapabilityPlan, error) {
+	if oneTapLinkIssuance(originalStart) {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
+	return i.prepareOneTapConsumption(ctx, originalStart, proof, replayKeyVersion)
+}
+
+// PrepareOneTapLinkCallbackConsumption reauthenticates the original signed-in
+// One Tap link grant. originalStart is the authenticated original link start:
+// its user is the grant subject and its flow the resource. The grant purpose
+// is the link's own, so a sign-in grant is never accepted here, nor a link
+// grant by PrepareOneTapCallbackConsumption. Every other rule, including the
+// five-minute validity and error classes, is that of the sign-in variant.
+func (i *Issuer) PrepareOneTapLinkCallbackConsumption(ctx context.Context, originalStart identity.CommandBinding, proof capability.Proof, replayKeyVersion uint32) (identitypostgres.CapabilityPlan, error) {
+	if !oneTapLinkIssuance(originalStart) {
+		return identitypostgres.CapabilityPlan{}, invalid()
+	}
+	return i.prepareOneTapConsumption(ctx, originalStart, proof, replayKeyVersion)
+}
+
+func (i *Issuer) prepareOneTapConsumption(ctx context.Context, originalStart identity.CommandBinding, proof capability.Proof, replayKeyVersion uint32) (out identitypostgres.CapabilityPlan, err error) {
 	subject, valid := oneTapIssuanceSubject(originalStart, identitypostgres.CapabilityIssuancePlan{})
+	purpose := oneTapIssuancePurpose(originalStart)
 	// The native One Tap start's PrepareRequestKey uses its command ID as signed
 	// correlation. Requiring that closed profile also binds the original command.
 	if i == nil || i.service == nil || ctx == nil || !valid || originalStart.CorrelationID != string(originalStart.CommandID) || i.keys[replayKeyVersion] == ([32]byte{}) {
@@ -44,11 +65,11 @@ func (i *Issuer) PrepareOneTapCallbackConsumption(ctx context.Context, originalS
 			out, err = identitypostgres.CapabilityPlan{}, identity.UnavailableError{}
 		}
 	}()
-	grant, err := i.verifyConsumptionProof(ctx, proof, oneTapCallbackPurpose)
+	grant, err := i.verifyConsumptionProof(ctx, proof, purpose)
 	if err != nil {
 		return out, err
 	}
-	use := capability.Use{Issuer: i.issuer, Audience: i.audience, Subject: subject, Resource: originalStart.RecordID, Operation: string(oneTapCallbackPurpose), Tenant: string(originalStart.TenantID)}
+	use := capability.Use{Issuer: i.issuer, Audience: i.audience, Subject: subject, Resource: originalStart.RecordID, Operation: string(purpose), Tenant: string(originalStart.TenantID)}
 	if grant.Authorize(use) != nil {
 		return out, identity.ForbiddenError{}
 	}
