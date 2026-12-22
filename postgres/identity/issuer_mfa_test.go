@@ -161,6 +161,12 @@ func testMFAIssuerClosedSigninOrigin(t *testing.T, operation, schema string) {
 		func(b *identity.CommandBinding) { b.OperationID = "identity.password.reset-complete" },
 		func(b *identity.CommandBinding) { b.OperationID = "identity.phone.password-signin.foreign" },
 		func(b *identity.CommandBinding) { b.SchemaID = "identity.phone.signin.native-v2" },
+		func(b *identity.CommandBinding) {
+			b.OperationID, b.SchemaID = "identity.otp.signin", "identity-otp-signin"
+		},
+		func(b *identity.CommandBinding) {
+			b.OperationID, b.SchemaID = "identity.phone.signin", "phone-password-signin"
+		},
 		func(b *identity.CommandBinding) { b.SchemaVersion++ },
 		func(b *identity.CommandBinding) { b.RecordID = string(b.CommandID) },
 		func(b *identity.CommandBinding) { b.UserID = "existing-user" },
