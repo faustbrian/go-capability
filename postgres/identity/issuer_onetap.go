@@ -42,9 +42,9 @@ func oneTapIssuanceSubject(b identity.CommandBinding, p identitypostgres.Capabil
 		// Mirror identity/postgres.OneTapLinkStartOperation: the signed-in user
 		// is the subject and actor, and the flow is the record.
 		op := identity.FeatureOperation{Owner: "identity/oauth/onetap", OperationID: "identity.oauth.onetap-start", SchemaID: oneTapLinkStartSchema, SchemaVersion: 1, RecordRequirement: identity.FeatureRecordRequired}
-		_, flow := identity.ParsePreAuthTransactionID(b.RecordID)
+		_, err := identity.ParsePreAuthTransactionID(b.RecordID)
 		return string(b.UserID), b.ActorKind == authorization.SubjectUser && b.UserID != "" && string(b.ActorID) == string(b.UserID) &&
-			b.AnonymousFlowID == "" && flow == nil && b.ValidateFor(op) == nil
+			b.AnonymousFlowID == "" && err == nil && b.ValidateFor(op) == nil
 	}
 	// Mirror identity/postgres.OneTapStartOperation without changing its pinned
 	// dependency. The native owner separately binds browser and provider policy.
