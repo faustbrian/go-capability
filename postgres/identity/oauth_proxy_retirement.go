@@ -77,6 +77,9 @@ type originGrantLocator struct {
 	origin  identity.CommandID
 	flow    identity.PreAuthTransactionID
 	purpose string
+	// subject overrides the grant subject when it is not the flow: a signed-in
+	// One Tap link grant is scoped to its user.
+	subject string
 }
 
 func observeOriginGrant(ctx context.Context, origin originGrantLocator, grant kernel.CapabilityPlan, query func(context.Context, string, ...any) (string, error), statement string) error {
@@ -95,8 +98,12 @@ func observeOriginGrant(ctx context.Context, origin originGrantLocator, grant ke
 	if _, err := identity.ParsePreAuthTransactionID(string(origin.flow)); err != nil {
 		return invalid()
 	}
+	subject := string(origin.flow)
+	if origin.subject != "" {
+		subject = origin.subject
+	}
 	result, err := query(ctx, statement, string(origin.tenant), origin.purpose, int64(grant.ReplayKeyVersion),
-		grant.ReplayDigest[:], grant.CapabilityID, grant.ProofFingerprint[:], string(origin.origin), string(origin.flow), grant.ExpiresAt.UTC())
+		grant.ReplayDigest[:], grant.CapabilityID, grant.ProofFingerprint[:], string(origin.origin), subject, grant.ExpiresAt.UTC())
 	if err != nil {
 		return err
 	}
