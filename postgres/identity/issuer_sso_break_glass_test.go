@@ -357,7 +357,6 @@ func TestSSOBreakGlassIssuerRejectsSignedBroaderGrantOnReplay(t *testing.T) {
 		"recipient":             func(p *capability.Payload) { p.Subject += "-foreign" },
 		"correlation":           func(p *capability.Payload) { p.CorrelationID += "-foreign" },
 		"longer lifetime":       func(p *capability.Payload) { p.ExpiresAt = p.ExpiresAt.Add(time.Second) },
-		"shorter lifetime":      func(p *capability.Payload) { p.ExpiresAt = p.ExpiresAt.Add(-time.Second) },
 		"different activation":  func(p *capability.Payload) { p.NotBefore = p.NotBefore.Add(-time.Second) },
 		"extra caveat":          func(p *capability.Payload) { p.Caveats["foreign"] = "scope" },
 		"zero revision":         func(p *capability.Payload) { p.Caveats["sso.break-glass.policy-version"] = "0" },
@@ -385,5 +384,96 @@ func TestSSOBreakGlassIssuerRejectsSignedBroaderGrantOnReplay(t *testing.T) {
 				t.Fatal("broader signed grant borrowed break-glass staging or restoration metadata")
 			}
 		})
+	}
+}
+
+func TestSSOBreakGlassIssuerShortensButNeverExtendsTheLifetime(t *testing.T) {
+	i, _, b, issuedAt := ssoBreakGlassIssuerFixture(t)
+	for name, expiresAt := range map[string]time.Time{
+		"one second":   issuedAt.Add(time.Second),
+		"five minutes": issuedAt.Add(5 * time.Minute),
+		"exact bound":  issuedAt.Add(15 * time.Minute),
+	} {
+		t.Run(name, func(t *testing.T) {
+			prepared, err := i.PrepareSSOBreakGlassUntil(context.Background(), b, 7, issuedAt, expiresAt)
+			if err != nil {
+				t.Fatal("bounded expiry refused", err)
+			}
+			plan, err := prepared.Plan()
+			if err != nil || len(plan.Grants) != 1 || plan.Grants[0].ExpiresAt != expiresAt || i.ValidateCapabilityIssuance(b, plan) != nil {
+				t.Fatal("shortened grant did not keep its exact expiry", err)
+			}
+			if payload := prepared.state.grants[0].Payload(); !payload.ExpiresAt.Equal(expiresAt) || !ssoBreakGlassPayload(b, payload) {
+				t.Fatal("shortened signed payload failed the replay profile")
+			}
+		})
+	}
+	for name, expiresAt := range map[string]time.Time{
+		"above the bound": issuedAt.Add(15*time.Minute + time.Second),
+		"at issuance":     issuedAt,
+		"in the past":     issuedAt.Add(-time.Second),
+		"subsecond":       issuedAt.Add(time.Minute + time.Millisecond),
+		"non-UTC":         issuedAt.Add(time.Minute).In(time.FixedZone("east", 3600)),
+		"zero":            {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if prepared, err := i.PrepareSSOBreakGlassUntil(context.Background(), b, 7, issuedAt, expiresAt); err == nil || prepared.state != nil {
+				t.Fatal("out-of-bound expiry signed a grant")
+			}
+		})
+	}
+	fixed, err := i.PrepareSSOBreakGlass(context.Background(), b, 7, issuedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := fixed.Plan(); err != nil || plan.Grants[0].ExpiresAt != issuedAt.Add(15*time.Minute) {
+		t.Fatal("original constructor no longer signs exactly fifteen minutes", err)
+	}
+}
+
+func TestSSOBreakGlassShortenedGrantCannotBorrowTheOriginalPlan(t *testing.T) {
+	i, config, b, issuedAt := ssoBreakGlassIssuerFixture(t)
+	original, err := i.PrepareSSOBreakGlass(context.Background(), b, 7, issuedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortened, err := i.PrepareSSOBreakGlassUntil(context.Background(), b, 7, issuedAt, issuedAt.Add(5*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalPlan, err := original.Plan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortenedPlan, err := shortened.Plan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reflect.DeepEqual(originalPlan.Grants[0], shortenedPlan.Grants[0]) ||
+		originalPlan.Grants[0].ExpiresAt == shortenedPlan.Grants[0].ExpiresAt ||
+		originalPlan.Grants[0].ProofFingerprint == shortenedPlan.Grants[0].ProofFingerprint {
+		t.Fatal("shortened grant produced the original plan metadata")
+	}
+	grant := shortened.state.grants[0]
+	if metadata, err := i.grantSubjectPlan(b, string(b.UserID), grant, i.current); err != nil || reflect.DeepEqual(metadata, originalPlan.Grants[0]) {
+		t.Fatal("shortened grant restaged as the original plan", err)
+	}
+	codec, _ := preparationFixture(t, i, config)
+	originalWire, err := codec.CheckpointPreparation(context.Background(), original, 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortenedWire, err := codec.CheckpointPreparation(context.Background(), shortened, 3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := codec.RestorePreparation(context.Background(), b, 3, originalPlan, shortenedWire); err == nil || restored.state != nil {
+		t.Fatal("shortened custody restored under the original plan")
+	}
+	if restored, err := codec.RestorePreparation(context.Background(), b, 3, shortenedPlan, originalWire); err == nil || restored.state != nil {
+		t.Fatal("original custody restored under the shortened plan")
+	}
+	if restored, err := codec.RestorePreparation(context.Background(), b, 3, shortenedPlan, shortenedWire); err != nil || restored.state == nil {
+		t.Fatal("shortened custody did not restore under its own plan", err)
 	}
 }

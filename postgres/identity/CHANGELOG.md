@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add `Issuer.PrepareSSOBreakGlassUntil`, which signs a break-glass recovery
+  grant with a caller-shortened whole-second UTC expiry after issuance and at
+  most fifteen minutes after it. `PrepareSSOBreakGlass` still signs exactly
+  fifteen minutes. Restoration and consumption accept any lifetime within that
+  bound and still refuse a longer one. The go-identity kernel must accept the same bound
+  before a shortened grant can stage through its break-glass issue profile.
+
 - Issue and consume the signed-in One Tap link grant under its own purpose,
   `identity.oauth.onetap-link-callback`. A link start (schema
   `oauth-onetap-start-link-v1`) scopes the grant to its user and flow, and
