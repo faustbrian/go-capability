@@ -9,6 +9,12 @@
   bound and still refuse a longer one. The go-identity kernel must accept the same bound
   before a shortened grant can stage through its break-glass issue profile.
 
+- Issue and consume the signed-in One Tap link grant under its own purpose,
+  `identity.oauth.onetap-link-callback`. A link start (schema
+  `oauth-onetap-start-link-v1`) scopes the grant to its user and flow, and
+  `PrepareOneTapLinkCallbackConsumption` reauthenticates it. Neither the
+  sign-in nor the link grant is accepted for the other.
+
 - Admit the anonymous phone SMS-code signin origin to MFA continuation child
   preparation. Its exact operation, native schema and browser stay bound in
   encrypted custody; other primary origins cannot restore or reuse the child.

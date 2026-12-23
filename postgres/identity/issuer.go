@@ -432,7 +432,7 @@ func (i *Issuer) ValidateCapabilityIssuance(b identity.CommandBinding, p identit
 		if !oauthProxyStartIssuancePurposeAllowed(b, v.Purpose) || oauthProxyStartIssuanceOperation(b) && v.Purpose != oauthProxyForwardPurpose {
 			return invalid()
 		}
-		if !oneTapIssuancePurposeAllowed(b, v.Purpose) || oneTapIssuanceOperation(b) && v.Purpose != oneTapCallbackPurpose {
+		if !oneTapIssuancePurposeAllowed(b, v.Purpose) || oneTapIssuanceOperation(b) && v.Purpose != oneTapIssuancePurpose(b) {
 			return invalid()
 		}
 		if !ssoSAMLLogoutRelayPurposeAllowed(b, v.Purpose) {
