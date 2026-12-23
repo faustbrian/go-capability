@@ -44,8 +44,14 @@ func confirmOneTapOriginGrantTerminal(ctx context.Context, scope kernel.OneTapOr
 }
 
 func observeOneTapOriginGrant(ctx context.Context, scope kernel.OneTapOriginRetirementScope, grant kernel.CapabilityPlan, query func(context.Context, string, ...any) (string, error), statement string) error {
-	if scope.GrantPurpose != string(oneTapCallbackPurpose) {
+	locator := originGrantLocator{tenant: scope.TenantID, origin: scope.OriginCommandID, flow: scope.FlowID, purpose: scope.GrantPurpose}
+	switch {
+	case scope.GrantPurpose == string(oneTapCallbackPurpose) && scope.OriginUserID == "":
+	case scope.GrantPurpose == string(oneTapLinkCallbackPurpose) && scope.OriginUserID != "":
+		// A signed-in link grant is scoped to its user, not the flow.
+		locator.subject = string(scope.OriginUserID)
+	default:
 		return invalid()
 	}
-	return observeOriginGrant(ctx, originGrantLocator{tenant: scope.TenantID, origin: scope.OriginCommandID, flow: scope.FlowID, purpose: scope.GrantPurpose}, grant, query, statement)
+	return observeOriginGrant(ctx, locator, grant, query, statement)
 }

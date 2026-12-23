@@ -83,3 +83,51 @@ func TestOneTapOriginGrantRetirementRequiresRegisteredWorkAndFixedPurpose(t *tes
 		}
 	}
 }
+
+// A link origin's retirement observes the link grant under its user; the
+// sign-in and link scopes never borrow each other's purpose or subject.
+func TestOneTapLinkOriginGrantRetirementUsesTheLinkSubject(t *testing.T) {
+	i, _, origin, payload := oneTapLinkIssuerFixture(t)
+	prepared, err := i.Prepare(t.Context(), origin, []capability.Payload{payload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := prepared.Plan()
+	if err != nil || len(plan.Grants) != 1 {
+		t.Fatal("original link grant missing", err)
+	}
+	grant := plan.Grants[0]
+	scope := kernel.OneTapOriginRetirementScope{TenantID: origin.TenantID, OriginCommandID: origin.CommandID,
+		FlowID: identity.PreAuthTransactionID(origin.RecordID), GrantPurpose: string(oneTapLinkCallbackPurpose), OriginUserID: origin.UserID}
+	query := func(_ context.Context, statement string, args ...any) (string, error) {
+		want := []any{string(scope.TenantID), string(oneTapLinkCallbackPurpose), int64(grant.ReplayKeyVersion), grant.ReplayDigest[:],
+			grant.CapabilityID, grant.ProofFingerprint[:], string(scope.OriginCommandID), string(origin.UserID), grant.ExpiresAt.UTC()}
+		if !reflect.DeepEqual(args, want) {
+			t.Fatal("link retirement did not observe the link grant under its user")
+		}
+		return "retired", nil
+	}
+	if err := retireOneTapOriginGrant(t.Context(), scope, grant, query); err != nil {
+		t.Fatal(err)
+	}
+	if err := confirmOneTapOriginGrantTerminal(t.Context(), scope, grant, query); err != nil {
+		t.Fatal(err)
+	}
+	refused := func(context.Context, string, ...any) (string, error) {
+		t.Fatal("a mismatched retirement scope reached SQL")
+		return "", nil
+	}
+	for name, alter := range map[string]func(*kernel.OneTapOriginRetirementScope){
+		"link without user":   func(s *kernel.OneTapOriginRetirementScope) { s.OriginUserID = "" },
+		"sign-in with a user": func(s *kernel.OneTapOriginRetirementScope) { s.GrantPurpose = string(oneTapCallbackPurpose) },
+		"foreign purpose":     func(s *kernel.OneTapOriginRetirementScope) { s.GrantPurpose = "identity.oauth.callback" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := scope
+			alter(&candidate)
+			if err := retireOneTapOriginGrant(t.Context(), candidate, grant, refused); err == nil {
+				t.Fatal("a mismatched retirement scope was admitted")
+			}
+		})
+	}
+}
