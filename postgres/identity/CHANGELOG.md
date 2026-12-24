@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Prepare the original MFA child for the identity/oauth MFA challenge
+  (`PrepareOAuthMFAContinuation`). The challenge runs under the original
+  anonymous browser flow; its record is the signin command it follows, which
+  is also the child's signed correlation. Other anonymous issuance profiles
+  stay closed, and preparation grants no authentication, factor completion or
+  session authority.
+
 - Add `Issuer.PrepareSSOBreakGlassUntil`, which signs a break-glass recovery
   grant with a caller-shortened whole-second UTC expiry after issuance and at
   most fifteen minutes after it. `PrepareSSOBreakGlass` still signs exactly

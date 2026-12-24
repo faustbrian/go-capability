@@ -824,6 +824,9 @@ func issuerPlanSubject(b identity.CommandBinding, p identitypostgres.CapabilityI
 		return oauthRPIssuanceSubject(b, p)
 	}
 	if p.MFAContinuationUserID != "" {
+		if b.OperationID == "identity.oauth.mfa-challenge" {
+			return string(p.MFAContinuationUserID), p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && oauthMFAIssuerBinding(b, p.MFAContinuationUserID)
+		}
 		if b.OperationID == "identity.passkey.signin-verify" {
 			return string(p.MFAContinuationUserID), p.RegistrationUserID == "" && p.ResetRecipientUserID == "" && p.MagicLinkRecipientUserID == "" && passkeyMFAIssuerBinding(b, p.MFAContinuationUserID)
 		}
