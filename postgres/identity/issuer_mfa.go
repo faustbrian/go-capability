@@ -62,6 +62,28 @@ func passkeyMFAIssuerBinding(b identity.CommandBinding, user identity.UserID) bo
 	return issuerText(string(user)) && b.UserID == user && b.AnonymousFlowID == "" && b.RecordID == string(b.CommandID) && b.ActorKind == authorization.SubjectUser && string(b.ActorID) == string(user) && b.ValidateFor(op) == nil
 }
 
+// PrepareOAuthMFAContinuation signs the original child of the identity/oauth
+// MFA challenge that follows a signin whose sealed output required an
+// enrolled factor. The challenge runs under the original anonymous browser
+// flow; its record is that signin command, which is also the child's signed
+// correlation and never the challenge itself. The native owner must prove the
+// retained signin output, browser and factor authority before the kernel
+// stages the child in the same transaction. Preparation performs no SQL,
+// authentication or session issuance. Restore original encrypted custody on
+// retries rather than signing another child or extending its lifetime.
+func (i *Issuer) PrepareOAuthMFAContinuation(ctx context.Context, b identity.CommandBinding, input capability.Payload) (PreparedIssuance, error) {
+	if !oauthMFAIssuerBinding(b, identity.UserID(input.Subject)) || !mfaIssuancePayload(input) || input.CorrelationID != b.RecordID {
+		return PreparedIssuance{}, invalid()
+	}
+	return i.preparePlan(ctx, b, identitypostgres.CapabilityIssuancePlan{MFAContinuationUserID: identity.UserID(input.Subject)}, []capability.Payload{input}, true)
+}
+
+func oauthMFAIssuerBinding(b identity.CommandBinding, user identity.UserID) bool {
+	op := identity.FeatureOperation{Owner: "identity/oauth", OperationID: "identity.oauth.mfa-challenge", SchemaID: "oauth-mfa-challenge-v1", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordRequired, SubjectRequirement: identity.FeatureSubjectAnonymousFlow}
+	_, err := identity.ParseCommandID(b.RecordID)
+	return err == nil && b.RecordID != string(b.CommandID) && issuerText(string(user)) && b.UserID == "" && b.AnonymousFlowID != "" && b.ValidateFor(op) == nil
+}
+
 func verificationMFAIssuerBinding(b identity.CommandBinding, user identity.UserID) bool {
 	op := identity.FeatureOperation{Owner: "identity/email", OperationID: "identity.email.verification-signin", SchemaID: "email-verification-signin", SchemaVersion: 1, RecordRequirement: identity.FeatureRecordRequired}
 	_, err := identity.ParseCommandID(b.RecordID)
