@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Add `UserAnonymizeContributor` and `UserAnonymizeMigrationSource`, the
+  capability/postgres consumer of identity anonymization. It revokes every
+  still-usable grant (unused, issued or reserved) of the anonymized user in
+  bounded batches under the kernel's consumer admission, even under a legal
+  hold, since revocation erases nothing; replay evidence, consumed history,
+  other users and anonymous grants are kept. Its sole signed acknowledgement
+  is applied when it revoked a grant and not-applicable otherwise, is
+  immutable, and is read back by `ReadUserAnonymizeCapabilityCompletion`.
+  The migration adds the checkpoint table and builds the usable-subject index
+  concurrently.
+
 - Prepare the original MFA child for the identity/oauth MFA challenge
   (`PrepareOAuthMFAContinuation`). The challenge runs under the original
   anonymous browser flow; its record is the signin command it follows, which

@@ -10,10 +10,10 @@ require (
 	github.com/faustbrian/go-authorization/v3 v3.1.0
 	github.com/faustbrian/go-capability/v2 v2.1.1-0.20261220064427-add80efc27d3
 	github.com/faustbrian/go-clock v1.2.1
-	github.com/faustbrian/go-identity v0.0.0-20261223082740-63a2b7d6b21b
-	github.com/faustbrian/go-identity/delivery v0.0.0-20261220073612-ec0e8a0fe838
+	github.com/faustbrian/go-identity v0.0.0-20261226063747-5ed9b69bf503
+	github.com/faustbrian/go-identity/delivery v0.0.0-20261223020525-9dd5ec3f3fc6
 	github.com/faustbrian/go-identity/delivery/postgres v0.0.0-20261214020623-6dd2a7cfe758
-	github.com/faustbrian/go-identity/postgres v0.0.0-20261223091638-788a2f97f555
+	github.com/faustbrian/go-identity/postgres v0.0.0-20261227012727-93e82875e363
 	github.com/faustbrian/go-migrations/v3 v3.2.2
 	github.com/faustbrian/go-password/v2 v2.1.0
 	github.com/faustbrian/go-postgres v1.1.1-0.20260912090843-61261695bcc7
@@ -38,8 +38,9 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
-	github.com/faustbrian/go-authorization/v5 v5.1.0 // indirect
+	github.com/faustbrian/go-authorization/v5 v5.2.0 // indirect
 	github.com/faustbrian/go-migrations/v2 v2.0.0 // indirect
+	github.com/faustbrian/go-migrations/v5 v5.0.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
