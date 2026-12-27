@@ -30,8 +30,11 @@ func TestUserAnonymizeConfigurationIsValidatedWithoutIO(t *testing.T) {
 		"fingerprint": func(c *UserAnonymizeConfig) { c.ConsumerContract.Fingerprint = [32]byte{} },
 		"retention":   func(c *UserAnonymizeConfig) { c.RetentionPolicyVersion = 0 },
 		"current":     func(c *UserAnonymizeConfig) { c.CurrentKeyVersion = 6 },
-		"mislabelled": func(c *UserAnonymizeConfig) { c.RetainedKeys = map[uint32]identity.LifecycleAcknowledgementEvidenceKey{6: key}; c.CurrentKeyVersion = 6 },
-		"no keys":     func(c *UserAnonymizeConfig) { c.RetainedKeys = nil },
+		"mislabelled": func(c *UserAnonymizeConfig) {
+			c.RetainedKeys = map[uint32]identity.LifecycleAcknowledgementEvidenceKey{6: key}
+			c.CurrentKeyVersion = 6
+		},
+		"no keys": func(c *UserAnonymizeConfig) { c.RetainedKeys = nil },
 	} {
 		config := valid
 		mutate(&config)

@@ -14,7 +14,10 @@ import (
 // UserAnonymizeCascadeMigrationSource, before selecting
 // UserAnonymizeContributor. The checkpoint phase only adds a table; the index
 // builds concurrently outside a transaction, so issuers and consumers keep
-// running. There is no data-loss down migration.
+// running. An interrupted concurrent build leaves an invalid index of the same
+// name: drop it (DROP INDEX CONCURRENTLY
+// public.capability_identity_one_use_usable_subject_idx) before rerunning the
+// phase. There is no data-loss down migration.
 type UserAnonymizeMigrationSource struct {
 	CheckpointVersion   migrations.Version
 	SubjectIndexVersion migrations.Version

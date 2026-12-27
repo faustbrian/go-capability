@@ -130,8 +130,10 @@ func NewUserAnonymizeContributor(pool *database.Pool, config UserAnonymizeConfig
 // Contribute revokes at most limit (1..1024) of the admitted target's usable
 // grants. Every call locks the actual pending native admission. Partial work
 // commits only progress; the final batch and the sole capability/postgres
-// acknowledgement commit in the same transaction. Exact retries return the
-// original authenticated evidence. An unknown commit discloses no
+// acknowledgement commit in the same transaction. Exact retries while the
+// cascade is pending return the original authenticated evidence; once the
+// kernel settles the cascade its admission refuses, so read the retained
+// acknowledgement with Status instead. An unknown commit discloses no
 // acknowledgement and requires reconciliation.
 func (s *UserAnonymizeContributor) Contribute(ctx context.Context, scope kernel.UserAnonymizeCascadeScope, limit int) (UserAnonymizeResult, error) {
 	var zero UserAnonymizeResult
@@ -269,8 +271,10 @@ func completedUserAnonymizeResult(ack identity.LifecycleAcknowledgementV1) UserA
 }
 
 // Status authenticates completed historical evidence against its original
-// retained key and frozen native admission. It performs no mutation and grants
-// no current authority; partial work has no usable checkpoint.
+// retained key and frozen native admission, before and after the kernel
+// settles the cascade; it is the read after settlement. It performs no
+// mutation and grants no current authority; partial work has no usable
+// checkpoint.
 func (s *UserAnonymizeContributor) Status(ctx context.Context, scope kernel.UserAnonymizeCascadeScope) (identity.LifecycleAcknowledgementV1, error) {
 	if s == nil || s.pool == nil || !validUserAnonymizeScope(ctx, scope) {
 		return identity.LifecycleAcknowledgementV1{}, identity.InvalidInputError{Field: "capability_user_anonymize_scope"}
